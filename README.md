@@ -22,7 +22,8 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Warns in the top bar when a sensor stops reporting, with signal status and an outage log in Settings.
 - Shows house metrics: humidity loss and recovery, cooling, and energy per m² from the annual heating bill, for a house or an apartment.
 - Supports manual sensors for rooms without a Zigbee sensor.
-- Logs Xiaomi Mi Flora plant sensors over Bluetooth (soil moisture, light, fertility, soil temperature), with an ideal range per plant and a warning when it needs water or fertiliser.
+- Logs Xiaomi Mi Flora plant sensors over Bluetooth (soil moisture, light, fertility, soil temperature) in a dashboard of their own, with an ideal range per plant and a warning when it needs water or fertiliser.
+- Has a separate Plants space (picked next to the title in the sidebar) with its own dashboard, history and encyclopedia of preloaded and custom species (care notes and ideal ranges). Each plant has a name, a species, a Mi Flora sensor and a location (a room or outdoors); its warnings and tooltips compare the soil readings and the air of that room with the ranges of its species.
 - Tracks heating, hot water and cold water meter readings, with billing periods and consumption calculation. Hot water is rated against the Warmwasserspiegel; cold water is only counted.
 - Exports temperatures, windows, thermostats and consumption to CSV.
 - Available in Spanish, English and German; the language is picked from the browser.
@@ -57,7 +58,7 @@ Plant sensors take a separate path: the `theengs` service reads them over the Bl
 |---------------|------------------------------|-----------|-------------------------------------------|
 | `mosquitto`   | `eclipse-mosquitto:2.0.20`   | 1883      | MQTT broker                               |
 | `zigbee2mqtt` | `koenkk/zigbee2mqtt:2.6.2`   | 8081      | Zigbee → MQTT bridge, with web UI         |
-| `theengs`     | `theengs/gateway`            | (host network) | Bluetooth LE to MQTT bridge for plant sensors |
+| `theengs`     | `theengs/gateway:v1.8.0.2`   | (host network) | Bluetooth LE to MQTT bridge for plant sensors |
 | `panel`       | local build (`panel/`)       | 8082      | Flask + Waitress, API and static frontend |
 
 The frontend is plain static files (CoreUI, Chart.js, chartjs-plugin-zoom, flatpickr) with no build step. The libraries are vendored in `panel/static/vendor`, so the dashboard loads nothing from a CDN.
@@ -152,7 +153,7 @@ The Xiaomi Mi Flora / Flower Care sensor (HHCCJCY01, sold "for the Mijia app") u
    ```
 
    A Mi Flora shows up with `"model_id":"HHCCJCY01HHCC"` and the fields `moi` (soil moisture %), `lux`, `fer` (conductivity µS/cm) and `tempc`.
-4. In the dashboard, the plant appears on the main page and in **Plants**. Name it and set its ideal ranges in **Settings > Sensors**.
+4. In the dashboard, switch to **Plants** with the selector next to the title in the sidebar (the home space only shows the rooms). Press **Create plant** on the sensor card (or **New plant**), give it a name, the room where it stands (or outdoors) and its species from the **Encyclopedia**, which comes with common houseplants preloaded; duplicate one there to adjust its ranges. A plant without a species uses generic ranges.
 
 If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` in `docker-compose.yml` to see what it receives. Battery level is not included in the passive advertisements, so it usually shows as empty.
 

@@ -31,7 +31,7 @@ services:
   # Bluetooth LE to MQTT bridge for the Mi Flora plant sensors. Uses the Bluetooth adapter of the host
   # through BlueZ (D-Bus), so it needs host networking; it reaches mosquitto on the published port 1883.
   theengs:
-    image: theengs/gateway:latest
+    image: theengs/gateway:v1.8.0.2
     container_name: theengs
     restart: unless-stopped
     depends_on:

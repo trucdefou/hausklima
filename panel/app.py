@@ -32,6 +32,8 @@ from waitress import serve
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 
+from species import BUILTIN_SPECIES
+
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 BASE_TOPIC = os.environ.get("BASE_TOPIC", "zigbee2mqtt")
@@ -49,11 +51,24 @@ WINDOW_COLS = ["id", "sensor", "start_at", "end_at", "note"]
 PLANT_COLS = ["timestamp", "sensor", "moisture", "light", "conductivity", "temperature", "battery", "rssi", "last_reading"]
 # Theengs Decoder key mapped to our column. Each BLE advertisement carries only some of them.
 PLANT_KEYS = {"moi": "moisture", "lux": "light", "fer": "conductivity", "tempc": "temperature", "batt": "battery", "rssi": "rssi"}
+PLANT_MEASURES = ("moisture", "light", "conductivity", "temperature")   # battery and rssi don't count as a reading
 PLANT_MODELS = ("HHCCJCY01",)   # Xiaomi Flower Care / Mi Flora ("HHCCJCY01HHCC" in Theengs)
-# Ideal ranges per plant (editable in Settings); generic values for common houseplants
+# Ideal soil ranges used when a plant has no species; generic values for common houseplants
 PLANT_REF_DEFAULT = {"moisture": {"min": 15, "max": 60}, "light": {"min": 500, "max": 30000},
                      "conductivity": {"min": 350, "max": 2000}, "temperature": {"min": 10, "max": 32}}
 PLANT_REF_LIMITS = {"moisture": (0, 100), "light": (0, 200000), "conductivity": (0, 10000), "temperature": (-20, 60)}
+# A species also has ideal ranges for the air around the plant, compared with the room (or outdoor) where it stands
+AIR_REF_DEFAULT = {"air_temperature": {"min": 15, "max": 30}, "air_humidity": {"min": 40, "max": 70}}
+AIR_REF_LIMITS = {"air_temperature": (-20, 50), "air_humidity": (0, 100)}
+SPECIES_REF_DEFAULT = {**PLANT_REF_DEFAULT, **AIR_REF_DEFAULT}
+SPECIES_REF_LIMITS = {**PLANT_REF_LIMITS, **AIR_REF_LIMITS}
+# Plant encyclopedia: one row per species created by the user, with its ideal ranges flattened into
+# <measurement>_min / _max columns. The preloaded species live in species.py.
+PLANT_RANGE_COLS = [f"{m}_{b}" for m in SPECIES_REF_DEFAULT for b in ("min", "max")]
+SPECIES_COLS = ["id", "name", "scientific_name", "notes"] + PLANT_RANGE_COLS
+# A plant: its name, its species, the Mi Flora sensor that measures it (optional, one plant per sensor) and where
+# it stands: a room sensor id, OUTDOOR or '' (unknown)
+PLANT_ENTITY_COLS = ["id", "name", "species", "sensor", "location"]
 OUTDOOR = "outdoor"
 # An older reading is not stored: the sensor is not transmitting. Same as availability.passive.timeout in Zigbee2MQTT.
 VALID_READING_MINUTES = 120
@@ -64,7 +79,6 @@ DEFAULT_CONFIG = {
     "rooms": {},
     "interval_minutes": 5,
     "live_seconds": 10,    # how often the browser checks for new data (does not affect what is stored)
-    "plants": {},   # per Mi Flora id (MAC without colons): {"name": ..., plus the ranges of PLANT_REF_DEFAULT}
     "manual_sensors": [],   # ids of sensors whose records are entered by hand (e.g. "manual_1a2b3c4d")
     # recommended ranges, drawn as a reference on the chart of each metric
     "humidity_ref": {"min": 40, "max": 60},
@@ -143,7 +157,7 @@ REF_LIMITS = {"humidity_ref": (0, 100, "err.humidity_ref"), "temp_ref": (-10, 40
 
 lock = threading.RLock()
 latest = {}           # friendly_name -> latest reading
-plants_latest = {}    # Mi Flora id: latest merged values (Theengs publishes partial advertisements)
+plants_latest = {}    # Mi Flora id: {column: (value, time received)} (Theengs publishes partial advertisements)
 ieee_by_name = {}   # friendly_name -> ieee_address
 sensor_connection = {}   # ieee_address -> "online" / "offline" (Zigbee2MQTT availability)
 pending_connection = {}  # friendly_name -> state received before its IEEE address is known
@@ -285,11 +299,26 @@ def on_plant_message(msg, data):
         return
     plant = msg.topic.rsplit("/", 1)[-1].upper()
     values = {col: data[key] for key, col in PLANT_KEYS.items() if isinstance(data.get(key), (int, float))}
-    if not values.keys() - {"rssi"}:
+    if not values:
         return
+    received = now()
     with lock:
-        plants_latest.setdefault(plant, {}).update(values, last_reading=now())
+        plants_latest.setdefault(plant, {}).update({col: (value, received) for col, value in values.items()})
     mark_changed()
+
+
+def plant_snapshot(limit):
+    """Latest values of each plant received since `limit`. Older fields are dropped, so a measurement that stopped
+    arriving is not stored again as if it were new. last_reading is the newest real measurement."""
+    with lock:
+        plants = {p: dict(fields) for p, fields in plants_latest.items()}
+    out = {}
+    for p, fields in plants.items():
+        fresh = {col: (value, received) for col, (value, received) in fields.items() if received >= limit}
+        times = [received for col, (_, received) in fresh.items() if col in PLANT_MEASURES]
+        if times:
+            out[p] = {**{col: value for col, (value, _) in fresh.items()}, "last_reading": max(times)}
+    return out
 
 
 def on_message(client, userdata, msg):
@@ -496,6 +525,36 @@ CREATE TABLE IF NOT EXISTS plant_readings (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS plant_readings_by_sensor ON plant_readings (sensor, timestamp);
 
+-- Plant encyclopedia: species created by the user, with care notes and ideal ranges (preloaded ones: species.py)
+CREATE TABLE IF NOT EXISTS plant_species (
+    id                TEXT PRIMARY KEY,
+    name              TEXT NOT NULL,
+    scientific_name   TEXT NOT NULL DEFAULT '',
+    notes             TEXT NOT NULL DEFAULT '',
+    moisture_min      REAL NOT NULL,
+    moisture_max      REAL NOT NULL,
+    light_min         REAL NOT NULL,
+    light_max         REAL NOT NULL,
+    conductivity_min  REAL NOT NULL,
+    conductivity_max  REAL NOT NULL,
+    temperature_min   REAL NOT NULL,
+    temperature_max   REAL NOT NULL,
+    air_temperature_min  REAL NOT NULL,   -- air around the plant (room or outdoor)
+    air_temperature_max  REAL NOT NULL,
+    air_humidity_min     REAL NOT NULL,
+    air_humidity_max     REAL NOT NULL
+);
+-- Plants: name, species (plant_species id or a preloaded one, '' = none), Mi Flora sensor ('' = none) and
+-- location (room sensor id, 'outdoor' or '' = unknown). The readings stay in plant_readings by sensor.
+CREATE TABLE IF NOT EXISTS plants (
+    id        TEXT PRIMARY KEY,
+    name      TEXT NOT NULL,
+    species   TEXT NOT NULL DEFAULT '',
+    sensor    TEXT NOT NULL DEFAULT '',
+    location  TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS plants_by_sensor ON plants (sensor) WHERE sensor != '';
+
 -- Daily mean outdoor temperature (Open-Meteo): splits consumption between readings according to the cold.
 -- Can be downloaded again; depends on the configured place and is deleted if it changes.
 CREATE TABLE IF NOT EXISTS daily_weather (
@@ -695,10 +754,8 @@ def save_readings(date=None):
         rows.append({"timestamp": date.isoformat(timespec="seconds"), "sensor": OUTDOOR,
                       "temperature": a["temperature"], "humidity": a["humidity"], "battery": None,
                       "linkquality": None, "last_reading": a["time"]})
-    with lock:
-        plants = {p: dict(v) for p, v in plants_latest.items()}
     plant_rows = [{**dict.fromkeys(PLANT_COLS), **v, "timestamp": date.isoformat(timespec="seconds"), "sensor": p}
-                  for p, v in sorted(plants.items()) if v["last_reading"] >= limit]
+                  for p, v in sorted(plant_snapshot(limit).items())]
     if not rows and not plant_rows:
         print("No readings yet, nothing to store", flush=True)
         return 0
@@ -930,15 +987,48 @@ def latest_manual(ids):
                 for r in conn.execute(sql, list(ids))}
 
 
-def plant_name(plant, cfg):
-    return (cfg["plants"].get(plant) or {}).get("name") or f"Mi Flora {plant[-4:]}"
+def species_row(r):
+    """Database row to API shape: the ranges grouped as {measurement: {min, max}}."""
+    return {"id": r["id"], "name": r["name"], "scientific_name": r["scientific_name"], "notes": r["notes"],
+            "builtin": False, **{m: {"min": r[f"{m}_min"], "max": r[f"{m}_max"]} for m in SPECIES_REF_DEFAULT}}
 
 
-def current_plants(cfg):
-    """Live values of every known plant; after a restart, the last stored row until a new advertisement arrives."""
-    with lock:
-        live = {p: dict(v) for p, v in plants_latest.items()}
-    missing = set(cfg["plants"]) - set(live)
+def read_species():
+    """Preloaded species (name and notes as {lang: text}) followed by the ones the user created (plain text)."""
+    with connection() as conn:
+        custom = [species_row(r) for r in
+                  conn.execute(f"SELECT {', '.join(SPECIES_COLS)} FROM plant_species ORDER BY name COLLATE NOCASE")]
+    return [{**s, "builtin": True} for s in BUILTIN_SPECIES] + custom
+
+
+def read_plant_entities():
+    with connection() as conn:
+        return [dict(r) for r in
+                conn.execute(f"SELECT {', '.join(PLANT_ENTITY_COLS)} FROM plants ORDER BY name COLLATE NOCASE")]
+
+
+def plant_names_by_sensor():
+    """Sensor -> name of the plant it is assigned to; a sensor without a plant gets a generic name."""
+    names = {p["sensor"]: p["name"] for p in read_plant_entities() if p["sensor"]}
+    return lambda sensor: names.get(sensor) or f"Mi Flora {sensor[-4:]}"
+
+
+def known_plant_sensors(live):
+    """Every Mi Flora heard now or stored in the history."""
+    with connection() as conn:
+        stored = {r[0] for r in conn.execute("SELECT DISTINCT sensor FROM plant_readings")}
+    return sorted(stored | set(live))
+
+
+def current_plants(entities, species, air):
+    """One entry per plant, with the live values of its sensor, the air of its location (air: location ->
+    {temperature, humidity, last_reading}) and the ideal ranges of its species, followed by the sensors heard now
+    that are not assigned to any plant. After a restart, an assigned sensor shows its last stored row until a new
+    advertisement arrives."""
+    limit = (datetime.now() - timedelta(minutes=VALID_READING_MINUTES)).isoformat(timespec="seconds")
+    live = plant_snapshot(limit)
+    assigned = {p["sensor"] for p in entities if p["sensor"]}
+    missing = assigned - set(live)
     if missing:
         marks = ", ".join("?" * len(missing))
         sql = f"""SELECT l.* FROM plant_readings l JOIN (SELECT sensor, MAX(timestamp) AS m FROM plant_readings
@@ -946,14 +1036,18 @@ def current_plants(cfg):
         with connection() as conn:
             for r in conn.execute(sql, sorted(missing)):
                 live[r["sensor"]] = {c: r[c] for c in PLANT_COLS[2:]}
-    plants = []
-    for p in set(live) | set(cfg["plants"]):
-        conf = cfg["plants"].get(p) or {}
-        plants.append({"id": p, "name": plant_name(p, cfg), "configured_name": conf.get("name", ""),
-                       "configured": p in cfg["plants"],
-                       "ref": {k: conf.get(k) or v for k, v in PLANT_REF_DEFAULT.items()}, **live.get(p, {})})
-    plants.sort(key=lambda x: x["name"].lower())
-    return plants
+    species = {s["id"]: s for s in species}
+    defaults = json.loads(json.dumps(SPECIES_REF_DEFAULT))
+    out = []
+    for p in entities:
+        sp = species.get(p["species"])
+        out.append({**(live.get(p["sensor"], {}) if p["sensor"] else {}), **p, "species": sp["id"] if sp else "",
+                    "ref": {k: sp[k] for k in SPECIES_REF_DEFAULT} if sp else defaults,
+                    "air": air.get(p["location"]) if p["location"] else None})
+    for sensor in sorted(set(live) - assigned):
+        out.append({**live[sensor], "id": "", "name": f"Mi Flora {sensor[-4:]}", "species": "", "sensor": sensor,
+                    "location": "", "ref": defaults, "air": None})
+    return out
 
 
 def read_plants(since, until, sensors):
@@ -974,24 +1068,54 @@ def read_plants(since, until, sensors):
         return [dict(r) for r in conn.execute(sql + " ORDER BY timestamp, sensor", params)]
 
 
-def validate_plants(data):
-    if not isinstance(data, dict):
-        abort(400, "err.invalid_data")
-    plants = {}
-    for plant, conf in data.items():
-        if not isinstance(conf, dict):
-            abort(400, "err.invalid_data")
-        entry = {"name": str(conf.get("name") or "").strip()[:40]}
-        for key, (low, high) in PLANT_REF_LIMITS.items():
-            ref = conf.get(key) or PLANT_REF_DEFAULT[key]
-            if not isinstance(ref, dict):
-                abort(400, "err.plant_ref")
-            mn, mx = to_number(ref.get("min")), to_number(ref.get("max"))
-            if mn is None or mx is None or not low <= mn < mx <= high:
-                abort(400, "err.plant_ref")
-            entry[key] = {"min": mn, "max": mx}
-        plants[str(plant).upper()[:32]] = entry
-    return plants
+def plant_ranges(conf):
+    """Validated ideal ranges of a species, one {min, max} per measurement. An empty bound goes back to its
+    default value."""
+    ranges = {}
+    for key, (low, high) in SPECIES_REF_LIMITS.items():
+        ref = conf.get(key) or SPECIES_REF_DEFAULT[key]
+        if not isinstance(ref, dict):
+            abort(400, "err.plant_ref")
+        mn = to_number(ref.get("min"))
+        mx = to_number(ref.get("max"))
+        mn = SPECIES_REF_DEFAULT[key]["min"] if mn is None else mn
+        mx = SPECIES_REF_DEFAULT[key]["max"] if mx is None else mx
+        if not low <= mn < mx <= high:
+            abort(400, "err.plant_ref")
+        ranges[key] = {"min": mn, "max": mx}
+    return ranges
+
+
+def species_data(data):
+    """Validated species from the request, flattened to the columns of plant_species."""
+    name = str(data.get("name") or "").strip()[:60]
+    if not name:
+        abort(400, "err.missing_name")
+    row = {"name": name, "scientific_name": str(data.get("scientific_name") or "").strip()[:80],
+           "notes": str(data.get("notes") or "").strip()[:4000]}
+    for m, r in plant_ranges(data).items():
+        row[f"{m}_min"], row[f"{m}_max"] = r["min"], r["max"]
+    return row
+
+
+def plant_entity_data(data, id_):
+    """Validated plant from the request. A sensor can only belong to one plant; the location is a known room
+    (Zigbee, manual or named) or outdoor."""
+    cfg = read_config()
+    rooms = set(current_readings()) | set(cfg["rooms"]) | set(cfg["manual_sensors"])
+    name = str(data.get("name") or "").strip()[:60]
+    if not name:
+        abort(400, "err.missing_name")
+    species = str(data.get("species") or "")
+    if species and species not in {s["id"] for s in read_species()}:
+        abort(400, "err.not_found")
+    sensor = str(data.get("sensor") or "").strip().upper()[:32]
+    if sensor and any(p["sensor"] == sensor and p["id"] != id_ for p in read_plant_entities()):
+        abort(400, "err.sensor_taken")
+    location = str(data.get("location") or "")
+    if location and location != OUTDOOR and location not in rooms:
+        abort(400, "err.not_found")
+    return {"id": id_, "name": name, "species": species, "sensor": sensor, "location": location}
 
 
 def current_thermostats():
@@ -1130,6 +1254,8 @@ CSV_FILES = {
     "sensor_outages": {"es": "cortes_sensor", "en": "sensor_outages", "de": "sensorausfaelle"},
     "period_bills": {"es": "facturas_periodo", "en": "period_bills", "de": "abrechnungen"},
     "plants": {"es": "plantas", "en": "plants", "de": "pflanzen"},
+    "plant_species": {"es": "especies_plantas", "en": "plant_species", "de": "pflanzenarten"},
+    "plant_list": {"es": "lista_plantas", "en": "plant_list", "de": "pflanzenliste"},
     "all": {"es": "hausklima_todos_los_datos", "en": "hausklima_all_data", "de": "hausklima_alle_daten"},
 }
 CSV_COLUMNS = {
@@ -1171,6 +1297,16 @@ CSV_COLUMNS = {
     "light": {"es": "Luz (lux)", "en": "Light (lux)", "de": "Licht (Lux)"},
     "conductivity": {"es": "Fertilidad (µS/cm)", "en": "Fertility (µS/cm)", "de": "Düngung (µS/cm)"},
     "rssi": {"es": "Señal Bluetooth (dBm)", "en": "Bluetooth signal (dBm)", "de": "Bluetooth-Signal (dBm)"},
+    "scientific_name": {"es": "Nombre científico", "en": "Scientific name", "de": "Wissenschaftlicher Name"},
+    "notes": {"es": "Cuidados", "en": "Care", "de": "Pflege"},
+    "moisture_min": {"es": "Humedad mín. (%)", "en": "Moisture min. (%)", "de": "Feuchtigkeit min. (%)"},
+    "moisture_max": {"es": "Humedad máx. (%)", "en": "Moisture max. (%)", "de": "Feuchtigkeit max. (%)"},
+    "light_min": {"es": "Luz mín. (lux)", "en": "Light min. (lux)", "de": "Licht min. (Lux)"},
+    "light_max": {"es": "Luz máx. (lux)", "en": "Light max. (lux)", "de": "Licht max. (Lux)"},
+    "conductivity_min": {"es": "Fertilidad mín. (µS/cm)", "en": "Fertility min. (µS/cm)", "de": "Düngung min. (µS/cm)"},
+    "conductivity_max": {"es": "Fertilidad máx. (µS/cm)", "en": "Fertility max. (µS/cm)", "de": "Düngung max. (µS/cm)"},
+    "temperature_min": {"es": "Temp. mín. (°C)", "en": "Temp. min. (°C)", "de": "Temp. min. (°C)"},
+    "temperature_max": {"es": "Temp. máx. (°C)", "en": "Temp. max. (°C)", "de": "Temp. max. (°C)"},
 }
 CSV_VALUES = {
     "reading": {"es": "Lectura", "en": "Reading", "de": "Ablesung"},
@@ -1313,6 +1449,7 @@ def logout():
 @app.get("/api/state")
 def api_status():
     cfg = read_config()
+    species = read_species()
     manual_sensors = set(cfg["manual_sensors"])
     reading = {**current_readings(), **latest_manual(manual_sensors)}
     open_windows = get_open_windows()
@@ -1329,10 +1466,15 @@ def api_status():
     sensors.sort(key=lambda s: s["name"].lower())
     with lock:
         a = dict(outdoor)
+    # Air around the plants: the latest reading of each room, and the outdoor weather
+    air = {s: {k: v.get(k) for k in ("temperature", "humidity", "last_reading")} for s, v in reading.items()}
+    if a.get("temperature") is not None:
+        air[OUTDOOR] = {"temperature": a["temperature"], "humidity": a.get("humidity"), "last_reading": a.get("time")}
     return jsonify(sensors=sensors, outdoor=a, place=cfg["place"],
                    interval_minutes=cfg["interval_minutes"], live_seconds=cfg["live_seconds"],
                    humidity_ref=cfg["humidity_ref"], temp_ref=cfg["temp_ref"],
-                   move_in_date=cfg["move_in_date"], plants=current_plants(cfg), now=now())
+                   move_in_date=cfg["move_in_date"], plants=current_plants(read_plant_entities(), species, air),
+                   plant_species=species, plant_sensors=known_plant_sensors(plant_snapshot("")), now=now())
 
 
 @app.post("/api/save_now")
@@ -1638,17 +1780,79 @@ def api_temperatures_csv():
     return csv_response("temperatures", ["timestamp", "room"] + TEMP_COLS[1:], rows, lang)
 
 
-@app.get("/api/plants")
-def api_plants():
+@app.get("/api/plant_readings")
+def api_plant_readings():
     rows = [[f[c] for c in PLANT_COLS] for f in read_plants(*temperature_filters())]
     return jsonify(columns=PLANT_COLS, rows=rows)
 
 
-@app.get("/api/plants.csv")
-def api_plants_csv():
-    cfg = read_config()
-    rows = [{**f, "plant": plant_name(f["sensor"], cfg)} for f in read_plants(*temperature_filters())]
+@app.get("/api/plant_readings.csv")
+def api_plant_readings_csv():
+    name = plant_names_by_sensor()
+    rows = [{**f, "plant": name(f["sensor"])} for f in read_plants(*temperature_filters())]
     return csv_response("plants", ["timestamp", "plant"] + PLANT_COLS[1:], rows, requested_lang())
+
+
+@app.post("/api/species")
+def api_create_species():
+    row = {**species_data(request.get_json(silent=True) or {}), "id": "sp_" + uuid.uuid4().hex[:8]}
+    with connection() as conn:
+        conn.execute(f"INSERT INTO plant_species ({', '.join(SPECIES_COLS)}) "
+                     f"VALUES ({', '.join(':' + c for c in SPECIES_COLS)})", row)
+    mark_changed()
+    return jsonify(species_row(row)), 201
+
+
+@app.put("/api/species/<id_>")
+def api_edit_species(id_):
+    row = {**species_data(request.get_json(silent=True) or {}), "id": id_}
+    with connection() as conn:
+        sets = ", ".join(f"{c} = :{c}" for c in SPECIES_COLS[1:])
+        if not conn.execute(f"UPDATE plant_species SET {sets} WHERE id = :id", row).rowcount:
+            abort(404, "err.not_found")   # also a preloaded species: those are duplicated, not edited
+    mark_changed()
+    return jsonify(species_row(row))
+
+
+@app.delete("/api/species/<id_>")
+def api_delete_species(id_):
+    with connection() as conn:
+        if not conn.execute("DELETE FROM plant_species WHERE id = ?", (id_,)).rowcount:
+            abort(404, "err.not_found")
+        conn.execute("UPDATE plants SET species = '' WHERE species = ?", (id_,))   # they fall back to the defaults
+    mark_changed()
+    return jsonify(ok=True)
+
+
+@app.post("/api/plants")
+def api_create_plant():
+    row = plant_entity_data(request.get_json(silent=True) or {}, "plant_" + uuid.uuid4().hex[:8])
+    with connection() as conn:
+        conn.execute(f"INSERT INTO plants ({', '.join(PLANT_ENTITY_COLS)}) "
+                     f"VALUES ({', '.join(':' + c for c in PLANT_ENTITY_COLS)})", row)
+    mark_changed()
+    return jsonify(row), 201
+
+
+@app.put("/api/plants/<id_>")
+def api_edit_plant(id_):
+    row = plant_entity_data(request.get_json(silent=True) or {}, id_)
+    with connection() as conn:
+        if not conn.execute("UPDATE plants SET name = :name, species = :species, sensor = :sensor, "
+                            "location = :location WHERE id = :id", row).rowcount:
+            abort(404, "err.not_found")
+    mark_changed()
+    return jsonify(row)
+
+
+@app.delete("/api/plants/<id_>")
+def api_delete_plant(id_):
+    """Deletes the plant; the readings of its sensor are kept."""
+    with connection() as conn:
+        if not conn.execute("DELETE FROM plants WHERE id = ?", (id_,)).rowcount:
+            abort(404, "err.not_found")
+    mark_changed()
+    return jsonify(ok=True)
 
 
 @app.get("/api/windows")
@@ -2166,10 +2370,10 @@ def api_export_zip():
     tables = [("temperatures", "readings"), ("windows", "windows"), ("thermostats", "thermostats"),
               ("meters", "meters"), ("meter_readings", "meter_readings"),
               ("periods", "periods"), ("period_closings", "period_closings"), ("sensor_outages", "sensor_outages"),
-              ("period_bills", "period_bills"), ("plants", "plant_readings")]
+              ("period_bills", "period_bills"), ("plants", "plant_readings"), ("plant_species", "plant_species"), ("plant_list", "plants")]
     order = {"readings": "timestamp, sensor", "windows": "start_at", "thermostats": "sensor, timestamp",
              "meter_readings": "meter, timestamp", "periods": "start_at", "sensor_outages": "since",
-             "plant_readings": "timestamp, sensor"}
+             "plant_readings": "timestamp, sensor", "plant_species": "name COLLATE NOCASE", "plants": "name COLLATE NOCASE"}
     output = io.BytesIO()
     with connection() as conn, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as z:
         for file, table in tables:
@@ -2177,10 +2381,11 @@ def api_export_zip():
             columns = [c[0] for c in cur.description]
             rows = [dict(zip(columns, r)) for r in cur]
             if table == "plant_readings":
+                name = plant_names_by_sensor()
                 for f in rows:
-                    f["plant"] = plant_name(f["sensor"], cfg)
+                    f["plant"] = name(f["sensor"])
                 columns.insert(columns.index("sensor"), "plant")
-            elif "sensor" in columns:
+            elif "sensor" in columns and table != "plants":   # a plant's sensor is a Mi Flora, not a room
                 for f in rows:
                     f["room"] = name_of(f["sensor"], cfg, lang) if f["sensor"] else ""
                 columns.insert(columns.index("sensor"), "room")
@@ -2423,8 +2628,6 @@ def api_save_config():
                 if mn is None or mx is None or not low <= mn < mx <= high:
                     abort(400, error)
                 cfg[key] = {"min": mn, "max": mx}
-        if "plants" in data:
-            cfg["plants"] = validate_plants(data["plants"])
         if "water_benchmarks" in data:
             cfg["water_benchmarks"] = validate_benchmarks(data["water_benchmarks"])
         if data.get("restore_benchmark_2024"):
