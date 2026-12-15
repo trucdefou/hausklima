@@ -32,6 +32,7 @@ from waitress import serve
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 
+import telegram_notify
 from species import BUILTIN_SPECIES
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
@@ -39,6 +40,8 @@ MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 BASE_TOPIC = os.environ.get("BASE_TOPIC", "zigbee2mqtt")
 # Theengs Gateway publishes every decoded BLE device under <PLANT_TOPIC>/<MAC without colons>
 PLANT_TOPIC = os.environ.get("PLANT_TOPIC", "home/TheengsGateway/BTtoMQTT")
+# The panel publishes the list of open windows here for other services, such as a Telegram bot
+EVENT_TOPIC = os.environ.get("EVENT_TOPIC", "hausklima")
 WEATHER_INTERVAL = int(os.environ.get("WEATHER_INTERVAL_SECONDS", "600"))
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -72,6 +75,7 @@ PLANT_ENTITY_COLS = ["id", "name", "species", "sensor", "location"]
 OUTDOOR = "outdoor"
 # An older reading is not stored: the sensor is not transmitting. Same as availability.passive.timeout in Zigbee2MQTT.
 VALID_READING_MINUTES = 120
+PLANT_SILENCE_MINUTES = 24 * 60   # Mi Flora reception is patchy: gaps of several hours are normal
 DEFAULT_CONFIG = {
     "place": {"name": "Wiesbaden, Hessen, Deutschland", "lat": 50.0826, "lon": 8.24,
                   "names": {"es": "Wiesbaden, Hessen, Alemania", "en": "Wiesbaden, Hesse, Germany",
@@ -165,6 +169,7 @@ live_version = 0         # increases with every new datum; the browser polls it 
 outdoor = {}
 refresh_weather = threading.Event()
 change_interval = threading.Event()
+mqtt_client = None       # set in main()
 
 PASSWORD = os.environ.get("PANEL_PASSWORD", "")
 if not PASSWORD:
@@ -276,6 +281,7 @@ def on_connect(client, userdata, flags, reason_code, properties):
     client.subscribe(f"{BASE_TOPIC}/+/availability")
     client.subscribe(f"{BASE_TOPIC}/bridge/devices")
     client.subscribe(f"{PLANT_TOPIC}/+")
+    publish_open_windows()
 
 
 def reading_time(data):
@@ -789,6 +795,62 @@ def save_loop():
             print(f"Error storing: {e}", flush=True)
 
 
+def last_stored(conn, table, sensor):
+    """Time of the last real reading in the database: the rows repeat the last value, so timestamp is not valid."""
+    row = conn.execute(f"SELECT last_reading FROM {table} WHERE sensor = ? AND last_reading IS NOT NULL "
+                       "ORDER BY timestamp DESC LIMIT 1", (sensor,)).fetchone()
+    return row["last_reading"] if row else ""
+
+
+def check_sensor_alerts(alerts, cfg, started, downtime):
+    """Notifies the disconnected or silent sensors. started: when the dashboard started; downtime: seconds it had
+    been stopped before."""
+    with lock:
+        rooms = set(ieee_by_name.values())   # empty until Zigbee2MQTT sends its devices; removed ones are not here
+    rooms -= set(cfg["manual_sensors"])
+    plants = {p["sensor"]: p["name"] for p in read_plant_entities() if p["sensor"]}
+    live, live_plants = current_readings(), plant_snapshot("")
+    sensors = {}
+    with connection() as conn:
+        offline = dict(conn.execute("SELECT sensor, since FROM sensor_outages WHERE until IS NULL").fetchall())
+        online = dict(conn.execute("SELECT sensor, MAX(until) FROM sensor_outages GROUP BY sensor").fetchall())
+        for ids, heard, table, minutes in ((rooms, live, "readings", VALID_READING_MINUTES),
+                                           (plants, live_plants, "plant_readings", PLANT_SILENCE_MINUTES)):
+            for s in sorted(ids):
+                last = max(heard.get(s, {}).get("last_reading", ""), last_stored(conn, table, s))
+                if last:   # never heard from: nothing to miss
+                    sensors[s] = {"last_reading": last, "online_since": online.get(s), "offline_since": offline.get(s),
+                                  "limit": minutes * 60, "downtime": downtime if last < started else 0}
+    telegram_notify.notify_sensors(alerts, sensors, lambda s, lang: plants.get(s) or name_of(s, cfg, lang))
+
+
+def alert_loop():
+    """Checks every minute whether a room left the recommended ranges (Settings -> General) or a sensor is failing."""
+    alerts, sensor_alerts = telegram_notify.ClimateAlerts(), telegram_notify.SensorAlerts()
+    started = now()
+    with connection() as conn:
+        previous = conn.execute("SELECT MAX(timestamp) AS t FROM readings").fetchone()["t"] or started
+    downtime = max(0, (datetime.fromisoformat(started) - datetime.fromisoformat(previous)).total_seconds())
+    while True:
+        time.sleep(60)
+        try:
+            cfg = read_config()
+            limit = (datetime.now() - timedelta(minutes=VALID_READING_MINUTES)).isoformat(timespec="seconds")
+            with lock:
+                states = dict(sensor_connection)
+            readings = {s: v for s, v in current_readings().items()
+                        if v["last_reading"] >= limit and states.get(s) != "offline"}
+            telegram_notify.notify_climate(alerts, readings,
+                                           {"humidity": cfg["humidity_ref"], "temperature": cfg["temp_ref"]},
+                                           lambda sensor, lang: name_of(sensor, cfg, lang))
+        except Exception as e:  # noqa: BLE001  # the loop must not die
+            print(f"Error checking the climate alerts: {e}", flush=True)
+        try:
+            check_sensor_alerts(sensor_alerts, read_config(), started, downtime)
+        except Exception as e:  # noqa: BLE001  # the loop must not die
+            print(f"Error checking the sensor alerts: {e}", flush=True)
+
+
 # ---------- outdoor weather ----------
 
 GEOCODING = "https://geocoding-api.open-meteo.com/v1/"
@@ -950,6 +1012,34 @@ def save_window(conn, v):
                 (v["id"], v["sensor"], v["start_at"], v["end_at"] or None, v["note"]))
 
 
+def publish(topic, data, retain=False):
+    """Publishes to MQTT without ever failing the request that caused it: the window is already logged."""
+    if mqtt_client is None:
+        return
+    try:
+        mqtt_client.publish(f"{EVENT_TOPIC}/{topic}", json.dumps(data, ensure_ascii=False), qos=1, retain=retain)
+    except Exception as e:  # noqa: BLE001
+        print(f"Error publishing {topic}: {e}", flush=True)
+
+
+def publish_open_windows():
+    """Retained list of the open windows, so a service that starts later knows the current state."""
+    try:
+        cfg = read_config()
+        windows = [{"room": name_of(v["sensor"], cfg), "start_at": v["start_at"]} for v in get_open_windows().values()]
+    except sqlite3.Error as e:  # a database error must not kill the MQTT thread
+        print(f"Error reading the open windows: {e}", flush=True)
+        return
+    publish("windows/open", windows, retain=True)
+
+
+def notify_window(event, v):
+    """event: "opened" or "closed"."""
+    cfg = read_config()
+    telegram_notify.notify_window(f"window_{event}", lambda lang: name_of(v["sensor"], cfg, lang),
+                                  v["start_at"], v["end_at"])
+
+
 def thermostat_level(conn, sensor, date, include=True):
     """Thermostat level of a room in effect at a given moment (None if never logged)."""
     r = conn.execute(f"SELECT level FROM thermostats WHERE sensor = ? AND timestamp {'<=' if include else '<'} ? "
@@ -1029,13 +1119,23 @@ def current_plants(entities, species, air):
     live = plant_snapshot(limit)
     assigned = {p["sensor"] for p in entities if p["sensor"]}
     missing = assigned - set(live)
-    if missing:
-        marks = ", ".join("?" * len(missing))
-        sql = f"""SELECT l.* FROM plant_readings l JOIN (SELECT sensor, MAX(timestamp) AS m FROM plant_readings
-                  WHERE sensor IN ({marks}) GROUP BY sensor) u ON l.sensor = u.sensor AND l.timestamp = u.m"""
-        with connection() as conn:
+    with connection() as conn:
+        if missing:
+            marks = ", ".join("?" * len(missing))
+            sql = f"""SELECT l.* FROM plant_readings l JOIN (SELECT sensor, MAX(timestamp) AS m FROM plant_readings
+                      WHERE sensor IN ({marks}) GROUP BY sensor) u ON l.sensor = u.sensor AND l.timestamp = u.m"""
             for r in conn.execute(sql, sorted(missing)):
                 live[r["sensor"]] = {c: r[c] for c in PLANT_COLS[2:]}
+        # Each advertisement carries a single value and the reception is patchy, so a row (or the live snapshot)
+        # often lacks some measures. Those show the newest stored value of that measure instead of being empty.
+        for sensor, values in live.items():
+            gaps = [m for m in PLANT_MEASURES if values.get(m) is None]
+            if not gaps:
+                continue
+            sql = "SELECT " + ", ".join(f"(SELECT {m} FROM plant_readings WHERE sensor = :s AND {m} IS NOT NULL "
+                                        f"ORDER BY timestamp DESC LIMIT 1) AS {m}" for m in gaps)
+            row = conn.execute(sql, {"s": sensor}).fetchone()
+            values.update({m: row[m] for m in gaps if row[m] is not None})
     species = {s["id"]: s for s in species}
     defaults = json.loads(json.dumps(SPECIES_REF_DEFAULT))
     out = []
@@ -1882,6 +1982,9 @@ def api_create_window():
         save_window(conn, v)
         if not v["end_at"]:
             thermostat_on_open(conn, v)
+    if not v["end_at"]:
+        notify_window("opened", v)
+        publish_open_windows()
     if "start_at" not in (request.get_json(silent=True) or {}):
         read_instantly(v["start_at"])  # the reading at opening time is the reference (max.)
     return jsonify(with_name(v, read_config())), 201
@@ -1891,10 +1994,15 @@ def api_create_window():
 def api_edit_window(id_):
     data = request.get_json(silent=True) or {}
     with lock, connection() as conn:
-        v = apply_changes(get_window(conn, id_), data)
+        v = get_window(conn, id_)
+        was_open = not v["end_at"]
+        v = apply_changes(v, data)
         if not v["end_at"] and other_window_open(conn, v["sensor"], exclude=id_):
             abort(409, "err.already_open")
         save_window(conn, v)
+    if was_open and v["end_at"]:
+        notify_window("closed", v)
+    publish_open_windows()
     return jsonify(with_name(v, read_config()))
 
 
@@ -1908,6 +2016,8 @@ def api_close_window(id_):
             save_window(conn, v)
             thermostat_on_close(conn, v)
     if closed_now:
+        notify_window("closed", v)
+        publish_open_windows()
         read_instantly(v["end_at"])
     return jsonify(with_name(v, read_config()))
 
@@ -1917,6 +2027,7 @@ def api_delete_window(id_):
     with lock, connection() as conn:
         get_window(conn, id_)
         conn.execute("DELETE FROM windows WHERE id = ?", (id_,))
+    publish_open_windows()
     return jsonify(ok=True)
 
 
@@ -2672,6 +2783,52 @@ def api_save_config():
     return jsonify(cfg)
 
 
+# ---------- Telegram notifications ----------
+
+@app.errorhandler(telegram_notify.TelegramError)
+def telegram_error(e):
+    return jsonify(error=str(e)), 400
+
+
+def telegram_request():
+    """Body of the request and the token to use: the one just typed or, if empty, the stored one."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, "err.invalid_data")
+    if str(data.get("token") or "").strip():
+        return data, telegram_notify.valid_token(data["token"])
+    token = telegram_notify.read_settings()["token"]
+    if not token:
+        raise telegram_notify.TelegramError("err.telegram_no_token")
+    return data, token
+
+
+@app.get("/api/telegram")
+def api_telegram():
+    return jsonify(telegram_notify.public_settings())
+
+
+@app.put("/api/telegram")
+def api_save_telegram():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, "err.invalid_data")
+    telegram_notify.save_settings(data)
+    return jsonify(telegram_notify.public_settings())
+
+
+@app.post("/api/telegram/test")
+def api_test_telegram():
+    data, token = telegram_request()
+    telegram_notify.send_test(token, telegram_notify.valid_chats(data.get("chats")), data.get("lang"))
+    return jsonify(ok=True)
+
+
+@app.post("/api/telegram/detect")
+def api_detect_telegram_chats():
+    return jsonify(telegram_notify.detect_chats(telegram_request()[1]))
+
+
 @app.get("/api/search_place")
 def api_search_place():
     q = request.args.get("q", "").strip()
@@ -2691,12 +2848,16 @@ def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     migrate_legacy_storage()
     init_db()
+    global mqtt_client
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"panel-{uuid.uuid4().hex[:8]}")
+    mqtt_client = client
     client.on_connect = on_connect
     client.on_message = on_message
     client.connect_async(MQTT_HOST, MQTT_PORT)
     client.loop_start()
     threading.Thread(target=save_loop, daemon=True).start()
+    telegram_notify.start()
+    threading.Thread(target=alert_loop, daemon=True).start()
     threading.Thread(target=weather_loop, daemon=True).start()
     print(f"Dashboard on port {PORT}", flush=True)
     # cloudflared adds X-Forwarded-Proto: https; waitress uses it to know the visit came over HTTPS.

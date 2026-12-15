@@ -19,6 +19,7 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Shows the current temperature and humidity of each sensor, plus outdoor conditions (Open-Meteo, based on the configured location).
 - Stores readings every N minutes (configurable from the dashboard) and charts them by date range, with zoom.
 - Logs when windows are opened and closed, and changes to thermostats.
+- Sends Telegram messages through your own bot when a window is opened or closed, when the humidity or temperature of a room leaves the recommended range, or when a sensor is disconnected or stops sending data. Each one can be turned on or off (Settings → Notifications).
 - Warns in the top bar when a sensor stops reporting, with signal status and an outage log in Settings.
 - Shows house metrics: humidity loss and recovery, cooling, and energy per m² from the annual heating bill, for a house or an apartment.
 - Supports manual sensors for rooms without a Zigbee sensor.
@@ -157,6 +158,24 @@ The Xiaomi Mi Flora / Flower Care sensor (HHCCJCY01, sold "for the Mijia app") u
 
 If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` in `docker-compose.yml` to see what it receives. Battery level is not included in the passive advertisements, so it usually shows as empty.
 
+## Telegram notifications
+
+1. In Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and copy the token it gives you.
+2. Write any message to your new bot: Telegram does not let a bot start a conversation.
+3. In the dashboard, open **Settings → Notifications**, paste the token and press **Detect chat** (or type the chat ID).
+4. Press **Send test**, choose what to be notified about, turn the notifications on and save.
+
+Humidity and temperature use the recommended ranges of **Settings → General**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
+
+There are two notifications for sensor problems, both off by default:
+
+- **Disconnected**: Zigbee2MQTT reports the sensor as offline (it needs `availability` enabled in Zigbee2MQTT).
+- **Stops sending data**: 2 hours without data although Zigbee2MQTT does not report the sensor as offline, for example because Zigbee2MQTT or the MQTT broker is down. For a Mi Flora assigned to a plant the limit is 24 hours, because its reception is patchy.
+
+Both wait 5 extra minutes to ignore brief drops. Each problem is notified once, and again only after the sensor has come back.
+
+The token is stored in `data/telegram.json` and is never sent back to the browser. If another program already receives messages with the same token, sending still works, but type the chat ID by hand: detecting it interferes with that program.
+
 ## Data
 
 Everything the dashboard generates lives in `data/`:
@@ -165,6 +184,9 @@ Everything the dashboard generates lives in `data/`:
 |------------------|--------------------------------------------------------------|
 | `climate.db`     | SQLite database with readings, windows, thermostats, meters and plant readings |
 | `config.json`    | Location, room names, interval and ranges                    |
+| `telegram.json`  | Telegram bot token, chats and events to notify (keep it private) |
+| `climate_alerts.json` | Rooms already notified as out of range                   |
+| `sensor_alerts.json` | Sensors already notified as disconnected or without data  |
 | `.session_key`   | Key used to sign session cookies (created automatically)     |
 
 To back up, copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.

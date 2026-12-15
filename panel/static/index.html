@@ -141,6 +141,7 @@
       <ul class="nav-group-items" id="nav-settings-items">
         <li class="nav-item"><a class="nav-link" href="#settings/general" data-tab="settings" data-section="general"><i class="nav-icon cil-options"></i> <span data-i18n="settings.sec_general"></span></a></li>
         <li class="nav-item"><a class="nav-link" href="#settings/sensors" data-tab="settings" data-section="sensors"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_sensors"></span></a></li>
+        <li class="nav-item"><a class="nav-link" href="#settings/notifications" data-tab="settings" data-section="notifications"><i class="nav-icon cil-bell"></i> <span data-i18n="settings.sec_notifications"></span></a></li>
         <li class="nav-item"><a class="nav-link" href="#settings/home" data-tab="settings" data-section="home"><i class="nav-icon cil-home"></i> <span data-i18n="settings.sec_home"></span></a></li>
         <li class="nav-item"><a class="nav-link" href="#settings/references" data-tab="settings" data-section="references"><i class="nav-icon cil-balance-scale"></i> <span data-i18n="settings.sec_references"></span></a></li>
       </ul>
@@ -786,6 +787,46 @@
             </div>
           </div>
         </div>
+        <div class="d-flex flex-column gap-4 mb-4" data-settings-section="notifications" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-paper-plane me-2"></i><strong>Telegram</strong></div>
+            <form class="card-body d-flex flex-column gap-3" id="tg-form" autocomplete="off">
+              <p class="small text-body-secondary mb-0" data-i18n="telegram.help"></p>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="tg-enabled">
+                <label class="form-check-label" for="tg-enabled" data-i18n="telegram.enabled"></label>
+              </div>
+              <div><label class="form-label" for="tg-token" data-i18n="telegram.token"></label>
+                <div class="input-group">
+                  <input type="password" class="form-control" id="tg-token" autocomplete="new-password" spellcheck="false">
+                  <button type="button" class="btn btn-outline-danger" id="tg-token-delete" hidden><i class="cil-trash me-1"></i><span data-i18n="delete"></span></button>
+                </div>
+                <div class="form-text" data-i18n="telegram.token_help"></div></div>
+              <div><label class="form-label" for="tg-chats" data-i18n="telegram.chats"></label>
+                <div class="input-group">
+                  <input class="form-control" id="tg-chats" placeholder="123456789, 987654321" spellcheck="false">
+                  <button type="button" class="btn btn-outline-primary" id="tg-detect" data-i18n="telegram.detect"></button>
+                </div>
+                <div class="form-text" data-i18n="telegram.chats_help"></div></div>
+              <div><label class="form-label" for="tg-lang" data-i18n="telegram.lang"></label>
+                <select class="form-select" id="tg-lang"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
+              <fieldset><legend class="form-label fs-6" data-i18n="telegram.events"></legend>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_opened" data-tg-event="window_opened"><label class="form-check-label" for="tg-window_opened" data-i18n="telegram.window_opened"></label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_closed" data-tg-event="window_closed"><label class="form-check-label" for="tg-window_closed" data-i18n="telegram.window_closed"></label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-humidity_range" data-tg-event="humidity_range"><label class="form-check-label" for="tg-humidity_range" data-i18n="telegram.humidity_range"></label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-temperature_range" data-tg-event="temperature_range"><label class="form-check-label" for="tg-temperature_range" data-i18n="telegram.temperature_range"></label></div>
+                <div class="form-text"><span data-i18n="telegram.climate_help"></span> <a href="#settings/general" data-i18n="telegram.climate_link"></a></div>
+                <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="tg-sensor_disconnected" data-tg-event="sensor_disconnected"><label class="form-check-label" for="tg-sensor_disconnected" data-i18n="telegram.sensor_disconnected"></label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_no_data" data-tg-event="sensor_no_data"><label class="form-check-label" for="tg-sensor_no_data" data-i18n="telegram.sensor_no_data"></label></div>
+                <div class="form-text" data-i18n="telegram.sensor_help"></div>
+              </fieldset>
+              <div class="d-flex flex-wrap justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-primary" id="tg-test" data-i18n="telegram.test"></button>
+                <button type="submit" class="btn btn-primary" id="tg-save" data-i18n="save"></button>
+              </div>
+            </form>
+          </div>
+        </div>
         <div class="d-flex flex-column gap-4 mb-4" data-settings-section="home" hidden>
           <div class="card">
             <div class="card-header"><i class="cil-home me-2"></i><strong data-i18n="home.title"></strong></div>
@@ -1163,6 +1204,41 @@ const I18N = {
     'err.already_open': 'Esa habitación ya tiene una ventana abierta', 'err.invalid_data': 'Datos inválidos',
     'err.live_seconds': 'El valor debe estar entre 3 y 300 segundos', 'settings.live': 'Actualizar el panel cada', 'settings.seconds': 'segundos', 'settings.live_help': 'Cada cuánto consulta el navegador si hay datos nuevos. No cambia lo que se guarda en el registro.',
     'err.interval': 'El intervalo debe estar entre 1 y 1440 minutos', 'err.place': 'Ubicación inválida',
+    'settings.sec_notifications': 'Notificaciones',
+    'telegram.help': 'Recibe en Telegram los avisos que elijas abajo. Crea tu bot con @BotFather (/newbot), escríbele cualquier mensaje y pega aquí su token.',
+    'telegram.enabled': 'Enviar notificaciones',
+    'telegram.token': 'Token del bot',
+    'telegram.token_help': 'Se guarda en el servidor y no se vuelve a mostrar.',
+    'telegram.token_saved': 'Guardado. Escribe otro para cambiarlo',
+    'telegram.token_delete': '¿Borrar el token? Las notificaciones se desactivan.',
+    'telegram.chats': 'Chats',
+    'telegram.chats_help': 'Números de chat separados por comas. «Detectar chat» busca a quien le escribió al bot hace poco; si otro programa usa el mismo token, escribe el número a mano.',
+    'telegram.detect': 'Detectar chat',
+    'telegram.detected': 'Chats añadidos: {n}. Guarda para conservarlos.',
+    'telegram.lang': 'Idioma de los mensajes',
+    'telegram.events': 'Avisar cuando',
+    'telegram.window_opened': 'Se abre una ventana',
+    'telegram.window_closed': 'Se cierra una ventana',
+    'telegram.humidity_range': 'La humedad sale del rango recomendado (por arriba o por abajo)',
+    'telegram.temperature_range': 'La temperatura sale del rango recomendado (por arriba o por abajo)',
+    'telegram.climate_help': 'Se avisa una vez por habitación, cuando lleva 15 minutos fuera del rango, y de nuevo solo si antes volvió a la normalidad.',
+    'telegram.climate_link': 'Cambiar los rangos recomendados',
+    'telegram.sensor_disconnected': 'Un sensor se desconecta',
+    'telegram.sensor_no_data': 'Un sensor deja de enviar datos',
+    'telegram.sensor_help': '«Se desconecta»: Zigbee2MQTT da el sensor por desconectado. «Deja de enviar datos»: pasan 2 horas sin datos (24 en las plantas) aunque no conste como desconectado, por ejemplo si falla la conexión con Zigbee2MQTT. Cada problema se avisa una sola vez, con 5 minutos de margen.',
+    'telegram.test': 'Enviar prueba',
+    'telegram.test_sent': 'Mensaje de prueba enviado',
+    'telegram.saved': 'Notificaciones guardadas',
+    'err.telegram_token_format': 'El token no tiene el formato 123456789:AA…',
+    'err.telegram_chat_format': 'Los chats tienen que ser números separados por comas (máximo 10)',
+    'err.telegram_no_token': 'Falta el token del bot',
+    'err.telegram_no_chat': 'Falta al menos un chat',
+    'err.telegram_token': 'Telegram no reconoce ese token',
+    'err.telegram_chat': 'Telegram no encuentra ese chat. Escríbele primero al bot y revisa el número',
+    'err.telegram_blocked': 'El bot no puede escribir a ese chat: escríbele primero o desbloquéalo',
+    'err.telegram_conflict': 'Otro programa está usando este token. Escribe el número de chat a mano',
+    'err.telegram_network': 'No se pudo conectar con Telegram',
+    'err.telegram_no_updates': 'Nadie le escribió al bot hace poco. Envíale un mensaje y vuelve a intentarlo',
     'err.search': 'No se pudo buscar la ubicación', 'err.session': 'Sesión vencida, volvé a entrar', 'err.http': 'Error {n}',
     'chart.reset': 'Restablecer zoom',
     'movein.title': 'Fecha de mudanza', 'movein.v': 'mudanza: empieza a contar', 'movein.before': 'antes de la mudanza', 'movein.entry': 'lectura de entrada',
@@ -1384,6 +1460,41 @@ const I18N = {
     'err.already_open': 'That room already has an open window', 'err.invalid_data': 'Invalid data',
     'err.live_seconds': 'The value must be between 3 and 300 seconds', 'settings.live': 'Update the dashboard every', 'settings.seconds': 'seconds', 'settings.live_help': 'How often the browser checks for new data. It does not change what is logged.',
     'err.interval': 'The interval must be between 1 and 1440 minutes', 'err.place': 'Invalid location',
+    'settings.sec_notifications': 'Notifications',
+    'telegram.help': 'Get the notifications you choose below in Telegram. Create your bot with @BotFather (/newbot), write it any message and paste its token here.',
+    'telegram.enabled': 'Send notifications',
+    'telegram.token': 'Bot token',
+    'telegram.token_help': 'It is stored on the server and never shown again.',
+    'telegram.token_saved': 'Saved. Type another one to change it',
+    'telegram.token_delete': 'Delete the token? Notifications will be turned off.',
+    'telegram.chats': 'Chats',
+    'telegram.chats_help': 'Chat numbers separated by commas. “Detect chat” finds who wrote to the bot recently; if another program uses the same token, type the number by hand.',
+    'telegram.detect': 'Detect chat',
+    'telegram.detected': 'Chats added: {n}. Save to keep them.',
+    'telegram.lang': 'Message language',
+    'telegram.events': 'Notify when',
+    'telegram.window_opened': 'A window is opened',
+    'telegram.window_closed': 'A window is closed',
+    'telegram.humidity_range': 'Humidity leaves the recommended range (above or below)',
+    'telegram.temperature_range': 'Temperature leaves the recommended range (above or below)',
+    'telegram.climate_help': 'Each room is notified once, after 15 minutes out of range, and again only if it went back to normal in between.',
+    'telegram.climate_link': 'Change the recommended ranges',
+    'telegram.sensor_disconnected': 'A sensor is disconnected',
+    'telegram.sensor_no_data': 'A sensor stops sending data',
+    'telegram.sensor_help': '“Disconnected”: Zigbee2MQTT reports the sensor as offline. “Stops sending data”: 2 hours without data (24 for plants) although it is not reported as offline, for example if the connection to Zigbee2MQTT fails. Each problem is notified only once, after 5 extra minutes.',
+    'telegram.test': 'Send test',
+    'telegram.test_sent': 'Test message sent',
+    'telegram.saved': 'Notifications saved',
+    'err.telegram_token_format': 'The token does not look like 123456789:AA…',
+    'err.telegram_chat_format': 'Chats must be numbers separated by commas (10 at most)',
+    'err.telegram_no_token': 'The bot token is missing',
+    'err.telegram_no_chat': 'At least one chat is needed',
+    'err.telegram_token': 'Telegram does not recognise that token',
+    'err.telegram_chat': 'Telegram cannot find that chat. Write to the bot first and check the number',
+    'err.telegram_blocked': 'The bot cannot write to that chat: write to it first or unblock it',
+    'err.telegram_conflict': 'Another program is using this token. Type the chat number by hand',
+    'err.telegram_network': 'Could not connect to Telegram',
+    'err.telegram_no_updates': 'Nobody wrote to the bot recently. Send it a message and try again',
     'err.search': 'Could not search for the location', 'err.session': 'Session expired, please sign in again', 'err.http': 'Error {n}',
     'chart.reset': 'Reset zoom',
     'movein.title': 'Move-in date', 'movein.v': 'move-in: counting starts', 'movein.before': 'before move-in', 'movein.entry': 'move-in reading',
@@ -1605,6 +1716,41 @@ const I18N = {
     'err.already_open': 'In diesem Raum ist bereits ein Fenster offen', 'err.invalid_data': 'Ungültige Daten',
     'err.live_seconds': 'Der Wert muss zwischen 3 und 300 Sekunden liegen', 'settings.live': 'Übersicht aktualisieren alle', 'settings.seconds': 'Sekunden', 'settings.live_help': 'Wie oft der Browser nach neuen Daten fragt. Ändert nicht, was gespeichert wird.',
     'err.interval': 'Das Intervall muss zwischen 1 und 1440 Minuten liegen', 'err.place': 'Ungültiger Standort',
+    'settings.sec_notifications': 'Benachrichtigungen',
+    'telegram.help': 'Du bekommst die unten gewählten Benachrichtigungen per Telegram. Erstelle deinen Bot mit @BotFather (/newbot), schreib ihm eine beliebige Nachricht und füge hier sein Token ein.',
+    'telegram.enabled': 'Benachrichtigungen senden',
+    'telegram.token': 'Bot-Token',
+    'telegram.token_help': 'Es wird auf dem Server gespeichert und nicht wieder angezeigt.',
+    'telegram.token_saved': 'Gespeichert. Zum Ändern ein neues eingeben',
+    'telegram.token_delete': 'Token löschen? Die Benachrichtigungen werden ausgeschaltet.',
+    'telegram.chats': 'Chats',
+    'telegram.chats_help': 'Chat-Nummern, durch Kommas getrennt. „Chat erkennen“ findet, wer dem Bot kürzlich geschrieben hat; nutzt ein anderes Programm dasselbe Token, gib die Nummer von Hand ein.',
+    'telegram.detect': 'Chat erkennen',
+    'telegram.detected': 'Chats hinzugefügt: {n}. Zum Behalten speichern.',
+    'telegram.lang': 'Sprache der Nachrichten',
+    'telegram.events': 'Benachrichtigen, wenn',
+    'telegram.window_opened': 'ein Fenster geöffnet wird',
+    'telegram.window_closed': 'ein Fenster geschlossen wird',
+    'telegram.humidity_range': 'die Luftfeuchte den empfohlenen Bereich verlässt (nach oben oder unten)',
+    'telegram.temperature_range': 'die Temperatur den empfohlenen Bereich verlässt (nach oben oder unten)',
+    'telegram.climate_help': 'Jeder Raum wird einmal gemeldet, nach 15 Minuten außerhalb des Bereichs, und erst wieder, wenn er zwischendurch im Normalbereich war.',
+    'telegram.climate_link': 'Empfohlene Bereiche ändern',
+    'telegram.sensor_disconnected': 'ein Sensor getrennt wird',
+    'telegram.sensor_no_data': 'ein Sensor keine Daten mehr sendet',
+    'telegram.sensor_help': '„Getrennt“: Zigbee2MQTT meldet den Sensor als offline. „Keine Daten“: 2 Stunden ohne Daten (bei Pflanzen 24), obwohl er nicht als offline gemeldet ist, zum Beispiel wenn die Verbindung zu Zigbee2MQTT ausfällt. Jedes Problem wird nur einmal gemeldet, mit 5 Minuten Karenz.',
+    'telegram.test': 'Test senden',
+    'telegram.test_sent': 'Testnachricht gesendet',
+    'telegram.saved': 'Benachrichtigungen gespeichert',
+    'err.telegram_token_format': 'Das Token hat nicht das Format 123456789:AA…',
+    'err.telegram_chat_format': 'Chats müssen durch Kommas getrennte Nummern sein (höchstens 10)',
+    'err.telegram_no_token': 'Das Bot-Token fehlt',
+    'err.telegram_no_chat': 'Mindestens ein Chat fehlt',
+    'err.telegram_token': 'Telegram kennt dieses Token nicht',
+    'err.telegram_chat': 'Telegram findet diesen Chat nicht. Schreib dem Bot zuerst und prüfe die Nummer',
+    'err.telegram_blocked': 'Der Bot kann diesem Chat nicht schreiben: Schreib ihm zuerst oder hebe die Blockierung auf',
+    'err.telegram_conflict': 'Ein anderes Programm nutzt dieses Token. Gib die Chat-Nummer von Hand ein',
+    'err.telegram_network': 'Keine Verbindung zu Telegram',
+    'err.telegram_no_updates': 'Niemand hat dem Bot kürzlich geschrieben. Schick ihm eine Nachricht und versuche es erneut',
     'err.search': 'Standortsuche fehlgeschlagen', 'err.session': 'Sitzung abgelaufen, bitte erneut anmelden', 'err.http': 'Fehler {n}',
     'chart.reset': 'Zoom zurücksetzen',
     'movein.title': 'Einzugsdatum', 'movein.v': 'Einzug: Zählung beginnt', 'movein.before': 'vor dem Einzug', 'movein.entry': 'Einzugsablesung',
@@ -2120,7 +2266,7 @@ $('#close-sidebar').addEventListener('click', () => sidebar().toggle());
 // The hash is "#tab" or, for Settings, "#settings/section"
 const hashParts = () => location.hash.slice(1).split('/');
 function currentTab() { const x = hashParts()[0]; return TABS.includes(x) ? x : 'panel'; }
-const SETTINGS_SECTIONS = ['general', 'sensors', 'home', 'references'];
+const SETTINGS_SECTIONS = ['general', 'sensors', 'notifications', 'home', 'references'];
 function settingsSection() { const x = hashParts()[1]; return SETTINGS_SECTIONS.includes(x) ? x : 'general'; }
 // Two spaces share the page: home climate and plants. The plant tabs belong to the plants space and Settings
 // keeps the space it was opened from. The sidebar only shows the items of the current space.
@@ -2179,7 +2325,7 @@ function showTab() {
   if (tab === 'energy') showEnergy();
   if (tab === 'periods') showPeriods();
   if (tab === 'water') showWater();
-  if (tab === 'settings') renderSettings();
+  if (tab === 'settings') { renderSettings(); loadTelegram(); }
   if (tab === 'climate') loadClimate();
   if (tab === 'panel') loadPanelChart().catch(err => toast(err.message));
 }
@@ -5196,6 +5342,7 @@ function renderSensorSettings() {
 }
 
 function renderSettings() {
+  renderTelegramToken();
   renderSensorSettings();
   loadHome().catch(err => toast(err.message));
   loadBenchmarkSettings().catch(err => toast(err.message));
@@ -5327,6 +5474,56 @@ $('#a-save').addEventListener('click', async () => {
     redrawCharts();
     if (body.place) setTimeout(() => loadState().catch(() => {}), 3000);
   } catch (err) { toast(err.message); }
+});
+
+// ---------- Telegram notifications ----------
+// The server never sends the token back: the field stays empty and only says whether there is one stored
+let telegram = null;
+function renderTelegramToken() {
+  $('#tg-token').placeholder = telegram?.has_token ? t('telegram.token_saved') : '123456789:AA…';
+  $('#tg-token-delete').hidden = !telegram?.has_token;
+}
+function fillTelegram(settings) {
+  telegram = settings;
+  $('#tg-enabled').checked = settings.enabled;
+  $('#tg-token').value = '';
+  $('#tg-chats').value = settings.chats.join(', ');
+  $('#tg-lang').value = settings.has_token ? settings.lang : lang;   // the first time, the language of the page
+  document.querySelectorAll('[data-tg-event]').forEach(c => c.checked = settings.events.includes(c.dataset.tgEvent));
+  renderTelegramToken();
+}
+async function loadTelegram() {
+  try { fillTelegram(await api('/api/telegram')); } catch (err) { toast(err.message); }
+}
+const telegramForm = () => ({
+  enabled: $('#tg-enabled').checked, token: $('#tg-token').value.trim(), lang: $('#tg-lang').value,
+  chats: $('#tg-chats').value.split(/[\s,;]+/).filter(Boolean),
+  events: [...document.querySelectorAll('[data-tg-event]:checked')].map(c => c.dataset.tgEvent),
+});
+async function telegramAction(button, action) {
+  button.disabled = true;
+  try { await action(); } catch (err) { toast(err.message); } finally { button.disabled = false; }
+}
+$('#tg-form').addEventListener('submit', e => {
+  e.preventDefault();
+  telegramAction($('#tg-save'), async () => {
+    fillTelegram(await api('/api/telegram', { method: 'PUT', body: telegramForm() }));
+    toast(t('telegram.saved'), 'success');
+  });
+});
+$('#tg-test').addEventListener('click', e => telegramAction(e.currentTarget, async () => {
+  await api('/api/telegram/test', { method: 'POST', body: telegramForm() });
+  toast(t('telegram.test_sent'), 'success');
+}));
+$('#tg-detect').addEventListener('click', e => telegramAction(e.currentTarget, async () => {
+  const form = telegramForm();
+  const found = await api('/api/telegram/detect', { method: 'POST', body: form });
+  $('#tg-chats').value = [...new Set([...form.chats, ...found.map(c => c.id)])].join(', ');
+  toast(t('telegram.detected', { n: found.map(c => c.name ? `${c.name} (${c.id})` : c.id).join(', ') }), 'success');
+}));
+$('#tg-token-delete').addEventListener('click', async () => {
+  if (!await confirm(t('telegram.token_delete'), { danger: true })) return;
+  telegramAction($('#tg-token-delete'), async () => fillTelegram(await api('/api/telegram', { method: 'PUT', body: { token: null } })));
 });
 
 // ======================================================================
