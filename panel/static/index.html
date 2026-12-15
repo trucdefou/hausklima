@@ -811,14 +811,17 @@
               <div><label class="form-label" for="tg-lang" data-i18n="telegram.lang"></label>
                 <select class="form-select" id="tg-lang"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
               <fieldset><legend class="form-label fs-6" data-i18n="telegram.events"></legend>
+                <div class="small fw-semibold text-body-secondary mt-1 mb-1" data-i18n="telegram.group_windows"></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_opened" data-tg-event="window_opened"><label class="form-check-label" for="tg-window_opened" data-i18n="telegram.window_opened"></label></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_closed" data-tg-event="window_closed"><label class="form-check-label" for="tg-window_closed" data-i18n="telegram.window_closed"></label></div>
-                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-humidity_range" data-tg-event="humidity_range"><label class="form-check-label" for="tg-humidity_range" data-i18n="telegram.humidity_range"></label></div>
-                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-temperature_range" data-tg-event="temperature_range"><label class="form-check-label" for="tg-temperature_range" data-i18n="telegram.temperature_range"></label></div>
-                <div class="form-text"><span data-i18n="telegram.climate_help"></span> <a href="#settings/general" data-i18n="telegram.climate_link"></a></div>
-                <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="tg-sensor_disconnected" data-tg-event="sensor_disconnected"><label class="form-check-label" for="tg-sensor_disconnected" data-i18n="telegram.sensor_disconnected"></label></div>
-                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_no_data" data-tg-event="sensor_no_data"><label class="form-check-label" for="tg-sensor_no_data" data-i18n="telegram.sensor_no_data"></label></div>
-                <div class="form-text" data-i18n="telegram.sensor_help"></div>
+                <div class="small fw-semibold text-body-secondary mt-3 mb-1" data-i18n="telegram.group_rooms"></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-humidity_range" data-tg-event="humidity_range"><label class="form-check-label d-inline" for="tg-humidity_range" data-i18n="telegram.humidity_range"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.climate_help"></i></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-temperature_range" data-tg-event="temperature_range"><label class="form-check-label d-inline" for="tg-temperature_range" data-i18n="telegram.temperature_range"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.climate_help"></i></div>
+                <div class="form-text mt-0 mb-2"><a href="#settings/general" data-i18n="telegram.climate_link"></a></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_disconnected" data-tg-event="sensor_disconnected"><label class="form-check-label d-inline" for="tg-sensor_disconnected" data-i18n="telegram.sensor_disconnected"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.sensor_disconnected_help"></i></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_no_data" data-tg-event="sensor_no_data"><label class="form-check-label d-inline" for="tg-sensor_no_data" data-i18n="telegram.sensor_no_data"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.sensor_no_data_help"></i></div>
+                <div class="small fw-semibold text-body-secondary mt-3 mb-1" data-i18n="telegram.group_plants"></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-plant_no_data" data-tg-event="plant_no_data"><label class="form-check-label d-inline" for="tg-plant_no_data" data-i18n="telegram.plant_no_data"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.plant_no_data_help"></i></div>
               </fieldset>
               <div class="d-flex flex-wrap justify-content-end gap-2">
                 <button type="button" class="btn btn-outline-primary" id="tg-test" data-i18n="telegram.test"></button>
@@ -1223,9 +1226,15 @@ const I18N = {
     'telegram.temperature_range': 'La temperatura sale del rango recomendado (por arriba o por abajo)',
     'telegram.climate_help': 'Se avisa una vez por habitación, cuando lleva 15 minutos fuera del rango, y de nuevo solo si antes volvió a la normalidad.',
     'telegram.climate_link': 'Cambiar los rangos recomendados',
-    'telegram.sensor_disconnected': 'Un sensor se desconecta',
-    'telegram.sensor_no_data': 'Un sensor deja de enviar datos',
-    'telegram.sensor_help': '«Se desconecta»: Zigbee2MQTT da el sensor por desconectado. «Deja de enviar datos»: pasan 2 horas sin datos (24 en las plantas) aunque no conste como desconectado, por ejemplo si falla la conexión con Zigbee2MQTT. Cada problema se avisa una sola vez, con 5 minutos de margen.',
+    'telegram.group_windows': 'Ventanas',
+    'telegram.group_rooms': 'Habitaciones',
+    'telegram.group_plants': 'Plantas',
+    'telegram.sensor_disconnected': 'El sensor de una habitación se desconecta',
+    'telegram.sensor_no_data': 'El sensor de una habitación deja de enviar datos',
+    'telegram.plant_no_data': 'El sensor de una planta deja de enviar datos',
+    'telegram.sensor_disconnected_help': 'Zigbee2MQTT da el sensor por desconectado. Se avisa una sola vez, con 5 minutos de margen.',
+    'telegram.sensor_no_data_help': 'Pasan 2 horas sin datos aunque el sensor no conste como desconectado, por ejemplo si falla la conexión con Zigbee2MQTT. Se avisa una sola vez, con 5 minutos de margen.',
+    'telegram.plant_no_data_help': 'Pasan 24 horas sin datos. El margen es mayor que en las habitaciones porque estos sensores usan Bluetooth y su señal se corta con facilidad. Se avisa una sola vez.',
     'telegram.test': 'Enviar prueba',
     'telegram.test_sent': 'Mensaje de prueba enviado',
     'telegram.saved': 'Notificaciones guardadas',
@@ -1479,9 +1488,15 @@ const I18N = {
     'telegram.temperature_range': 'Temperature leaves the recommended range (above or below)',
     'telegram.climate_help': 'Each room is notified once, after 15 minutes out of range, and again only if it went back to normal in between.',
     'telegram.climate_link': 'Change the recommended ranges',
-    'telegram.sensor_disconnected': 'A sensor is disconnected',
-    'telegram.sensor_no_data': 'A sensor stops sending data',
-    'telegram.sensor_help': '“Disconnected”: Zigbee2MQTT reports the sensor as offline. “Stops sending data”: 2 hours without data (24 for plants) although it is not reported as offline, for example if the connection to Zigbee2MQTT fails. Each problem is notified only once, after 5 extra minutes.',
+    'telegram.group_windows': 'Windows',
+    'telegram.group_rooms': 'Rooms',
+    'telegram.group_plants': 'Plants',
+    'telegram.sensor_disconnected': 'The sensor of a room is disconnected',
+    'telegram.sensor_no_data': 'The sensor of a room stops sending data',
+    'telegram.plant_no_data': 'The sensor of a plant stops sending data',
+    'telegram.sensor_disconnected_help': 'Zigbee2MQTT reports the sensor as offline. Notified only once, after 5 extra minutes.',
+    'telegram.sensor_no_data_help': '2 hours without data although the sensor is not reported as offline, for example if the connection to Zigbee2MQTT fails. Notified only once, after 5 extra minutes.',
+    'telegram.plant_no_data_help': '24 hours without data. The limit is longer than for rooms because these sensors use Bluetooth and their signal drops easily. Notified only once.',
     'telegram.test': 'Send test',
     'telegram.test_sent': 'Test message sent',
     'telegram.saved': 'Notifications saved',
@@ -1735,9 +1750,15 @@ const I18N = {
     'telegram.temperature_range': 'die Temperatur den empfohlenen Bereich verlässt (nach oben oder unten)',
     'telegram.climate_help': 'Jeder Raum wird einmal gemeldet, nach 15 Minuten außerhalb des Bereichs, und erst wieder, wenn er zwischendurch im Normalbereich war.',
     'telegram.climate_link': 'Empfohlene Bereiche ändern',
-    'telegram.sensor_disconnected': 'ein Sensor getrennt wird',
-    'telegram.sensor_no_data': 'ein Sensor keine Daten mehr sendet',
-    'telegram.sensor_help': '„Getrennt“: Zigbee2MQTT meldet den Sensor als offline. „Keine Daten“: 2 Stunden ohne Daten (bei Pflanzen 24), obwohl er nicht als offline gemeldet ist, zum Beispiel wenn die Verbindung zu Zigbee2MQTT ausfällt. Jedes Problem wird nur einmal gemeldet, mit 5 Minuten Karenz.',
+    'telegram.group_windows': 'Fenster',
+    'telegram.group_rooms': 'Räume',
+    'telegram.group_plants': 'Pflanzen',
+    'telegram.sensor_disconnected': 'der Sensor eines Raums getrennt wird',
+    'telegram.sensor_no_data': 'der Sensor eines Raums keine Daten mehr sendet',
+    'telegram.plant_no_data': 'der Sensor einer Pflanze keine Daten mehr sendet',
+    'telegram.sensor_disconnected_help': 'Zigbee2MQTT meldet den Sensor als offline. Wird nur einmal gemeldet, mit 5 Minuten Karenz.',
+    'telegram.sensor_no_data_help': '2 Stunden ohne Daten, obwohl der Sensor nicht als offline gemeldet ist, zum Beispiel wenn die Verbindung zu Zigbee2MQTT ausfällt. Wird nur einmal gemeldet, mit 5 Minuten Karenz.',
+    'telegram.plant_no_data_help': '24 Stunden ohne Daten. Die Grenze ist länger als bei Räumen, weil diese Sensoren Bluetooth nutzen und ihr Signal leicht abreißt. Wird nur einmal gemeldet.',
     'telegram.test': 'Test senden',
     'telegram.test_sent': 'Testnachricht gesendet',
     'telegram.saved': 'Benachrichtigungen gespeichert',
@@ -1941,6 +1962,11 @@ function translatePage() {
   document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
   document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
+  document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+    coreui.Tooltip.getInstance(el)?.dispose();   // it would keep the previous language
+    el.dataset.tip = esc(t(el.dataset.i18nTip));
+    el.setAttribute('aria-label', t(el.dataset.i18nTip));
+  });
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
   $('#lang-current').textContent = lang.toUpperCase();
   renderControls();

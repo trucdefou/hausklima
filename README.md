@@ -167,12 +167,13 @@ If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` i
 
 Humidity and temperature use the recommended ranges of **Settings → General**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
 
-There are two notifications for sensor problems, both off by default:
+There are separate notifications for sensor problems in rooms and plants, all off by default:
 
-- **Disconnected**: Zigbee2MQTT reports the sensor as offline (it needs `availability` enabled in Zigbee2MQTT).
-- **Stops sending data**: 2 hours without data although Zigbee2MQTT does not report the sensor as offline, for example because Zigbee2MQTT or the MQTT broker is down. For a Mi Flora assigned to a plant the limit is 24 hours, because its reception is patchy.
+- **Room sensor disconnected**: Zigbee2MQTT reports the sensor as offline (it needs `availability` enabled in Zigbee2MQTT).
+- **Room sensor stops sending data**: 2 hours without data although Zigbee2MQTT does not report the sensor as offline, for example because Zigbee2MQTT or the MQTT broker is down.
+- **Plant sensor stops sending data**: 24 hours without data from a Mi Flora assigned to a plant. The limit is longer because its reception is patchy.
 
-Both wait 5 extra minutes to ignore brief drops. Each problem is notified once, and again only after the sensor has come back.
+They wait 5 extra minutes to ignore brief drops. Each problem is notified once, and again only after the sensor has come back.
 
 The token is stored in `data/telegram.json` and is never sent back to the browser. If another program already receives messages with the same token, sending still works, but type the chat ID by hand: detecting it interferes with that program.
 

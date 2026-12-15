@@ -814,13 +814,15 @@ def check_sensor_alerts(alerts, cfg, started, downtime):
     with connection() as conn:
         offline = dict(conn.execute("SELECT sensor, since FROM sensor_outages WHERE until IS NULL").fetchall())
         online = dict(conn.execute("SELECT sensor, MAX(until) FROM sensor_outages GROUP BY sensor").fetchall())
-        for ids, heard, table, minutes in ((rooms, live, "readings", VALID_READING_MINUTES),
-                                           (plants, live_plants, "plant_readings", PLANT_SILENCE_MINUTES)):
+        for ids, heard, table, minutes, event in (
+                (rooms, live, "readings", VALID_READING_MINUTES, "sensor_no_data"),
+                (plants, live_plants, "plant_readings", PLANT_SILENCE_MINUTES, "plant_no_data")):
             for s in sorted(ids):
                 last = max(heard.get(s, {}).get("last_reading", ""), last_stored(conn, table, s))
                 if last:   # never heard from: nothing to miss
                     sensors[s] = {"last_reading": last, "online_since": online.get(s), "offline_since": offline.get(s),
-                                  "limit": minutes * 60, "downtime": downtime if last < started else 0}
+                                  "limit": minutes * 60, "no_data_event": event,
+                                  "downtime": downtime if last < started else 0}
     telegram_notify.notify_sensors(alerts, sensors, lambda s, lang: plants.get(s) or name_of(s, cfg, lang))
 
 

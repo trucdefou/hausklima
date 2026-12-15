@@ -20,8 +20,9 @@ ALERTS_PATH = os.path.join(DATA_DIR, "climate_alerts.json")
 SENSOR_ALERTS_PATH = os.path.join(DATA_DIR, "sensor_alerts.json")
 WINDOW_EVENTS = ("window_opened", "window_closed")
 CLIMATE_EVENTS = ("humidity_range", "temperature_range")
-SENSOR_EVENTS = ("sensor_disconnected", "sensor_no_data")
-EVENTS = WINDOW_EVENTS + CLIMATE_EVENTS + SENSOR_EVENTS
+SENSOR_EVENTS = ("sensor_disconnected", "sensor_no_data")   # rooms
+PLANT_EVENTS = ("plant_no_data",)
+EVENTS = WINDOW_EVENTS + CLIMATE_EVENTS + SENSOR_EVENTS + PLANT_EVENTS
 DEFAULTS = {"enabled": False, "token": "", "chats": [], "lang": "es", "events": list(WINDOW_EVENTS)}
 TOKEN_RE = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
 CHAT_RE = re.compile(r"-?\d{1,20}|@[A-Za-z]\w{3,31}", re.ASCII)
@@ -46,6 +47,7 @@ TEXTS = {
            "temperature_low": "❄️ Temperatura <b>baja</b>: {room}, {value} °C (recomendado {min}–{max} °C)",
            "sensor_disconnected": "🔌 Sensor <b>desconectado</b>: {room}. Último dato: {time}",
            "sensor_no_data": "📡 Sensor <b>sin enviar datos</b>: {room}. Último dato: {time}",
+           "plant_no_data": "🪴 Planta <b>sin datos</b>: {room}. Último dato: {time}",
            "date_format": "%d/%m %H:%M"},
     "en": {"window_opened": "🪟 Window <b>opened</b>: {room} ({time})",
            "window_closed": "✅ Window <b>closed</b>: {room} ({time})\nDuration: {duration}",
@@ -57,6 +59,7 @@ TEXTS = {
            "temperature_low": "❄️ Temperature <b>low</b>: {room}, {value} °C (recommended {min}–{max} °C)",
            "sensor_disconnected": "🔌 Sensor <b>disconnected</b>: {room}. Last data: {time}",
            "sensor_no_data": "📡 Sensor <b>not sending data</b>: {room}. Last data: {time}",
+           "plant_no_data": "🪴 Plant <b>without data</b>: {room}. Last data: {time}",
            "date_format": "%d %b %H:%M"},
     "de": {"window_opened": "🪟 Fenster <b>geöffnet</b>: {room} ({time})",
            "window_closed": "✅ Fenster <b>geschlossen</b>: {room} ({time})\nDauer: {duration}",
@@ -68,6 +71,7 @@ TEXTS = {
            "temperature_low": "❄️ Temperatur <b>zu niedrig</b>: {room}, {value} °C (empfohlen {min}–{max} °C)",
            "sensor_disconnected": "🔌 Sensor <b>getrennt</b>: {room}. Letzte Daten: {time}",
            "sensor_no_data": "📡 Sensor <b>sendet keine Daten</b>: {room}. Letzte Daten: {time}",
+           "plant_no_data": "🪴 Pflanze <b>ohne Daten</b>: {room}. Letzte Daten: {time}",
            "date_format": "%d.%m. %H:%M"},
 }
 
@@ -308,7 +312,7 @@ class SensorAlerts(StoredAlerts):
 
     def check(self, sensors, events, timestamp):
         """sensors: {sensor: {last_reading, online_since (end of its last outage or None), offline_since (None if not
-        offline), limit (seconds without data), downtime (seconds of the silence the dashboard was not running)}}.
+        offline), limit (seconds without data), no_data_event (sensor_no_data or plant_no_data), downtime (seconds of the silence the dashboard was not running)}}.
         Returns the new alerts as [(sensor, event, last_reading)]."""
         before, alerts = dict(self.notified), []
         for sensor, s in sensors.items():
@@ -324,7 +328,7 @@ class SensorAlerts(StoredAlerts):
                 event = "sensor_disconnected"
                 elapsed = timestamp - datetime.fromisoformat(max(offline, last)).timestamp()
             else:
-                event, elapsed = "sensor_no_data", silence - s["downtime"] - s["limit"]
+                event, elapsed = s["no_data_event"], silence - s["downtime"] - s["limit"]
             if event in events and elapsed >= SENSOR_PROBLEM_SECONDS:
                 self.notified[sensor] = {"last_reading": last, "active": True}
                 alerts.append((sensor, event, last))
