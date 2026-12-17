@@ -1,0 +1,56 @@
+# The house: Zigbee and Bluetooth sensors, forwarded to a dashboard that runs on a server (docker-compose.server.yml).
+# Everything on a single machine: docker-compose.yml
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: mosquitto
+    restart: unless-stopped
+    command: sh /start.sh
+    ports:
+      - "127.0.0.1:1883:1883"   # only for theengs, which uses the network of the host
+    volumes:
+      - ./mosquitto/remote/start-house.sh:/start.sh:ro
+      - ./mosquitto/data:/mosquitto/data
+    environment:
+      - TZ=Europe/Berlin
+      - SERVER_HOST=${SERVER_HOST:?Missing SERVER_HOST in .env}
+      - SERVER_MQTT_PORT=${SERVER_MQTT_PORT:-8883}
+      - HOUSE_ID=${HOUSE_ID:?Missing HOUSE_ID in .env}
+      - HOUSE_KEY=${HOUSE_KEY:?Missing HOUSE_KEY in .env}
+
+  zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:2.6.2
+    container_name: zigbee2mqtt
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./zigbee2mqtt/data:/app/data
+      - /run/udev:/run/udev:ro
+    devices:
+      - ${ZIGBEE_DONGLE:?Missing ZIGBEE_DONGLE in .env}:/dev/ttyACM0
+    environment:
+      - TZ=Europe/Berlin
+
+  # Bluetooth LE to MQTT bridge for the Mi Flora plant sensors. Uses the Bluetooth adapter of the host
+  # through BlueZ (D-Bus), so it needs host networking; it reaches mosquitto on the published port 1883.
+  theengs:
+    image: theengs/gateway:v1.8.0.2
+    container_name: theengs
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    network_mode: host
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+    environment:
+      - TZ=Europe/Berlin
+      - MQTT_HOST=127.0.0.1
+      - MQTT_PORT=1883
+      - MQTT_PUB_TOPIC=home/TheengsGateway/BTtoMQTT
+      - MQTT_SUB_TOPIC=home/+/BTtoMQTT/undecoded
+      - PUBLISH_ALL=false   # only devices Theengs can decode (not every phone or headset nearby)
+      - DISCOVERY=false     # no Home Assistant discovery messages
+      - LOG_LEVEL=WARNING

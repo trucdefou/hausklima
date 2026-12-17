@@ -83,6 +83,7 @@ PLANT_ENTITY_COLS = ["id", "name", "species", "sensor", "location", "sensor_sinc
 OUTDOOR = "outdoor"
 # An older reading is not stored: the sensor is not transmitting. Same as availability.passive.timeout in Zigbee2MQTT.
 VALID_READING_MINUTES = 120
+LATE_READING_MINUTES = 5   # a message older than this was waiting for the connection with the house
 PLANT_SILENCE_MINUTES = 24 * 60   # Mi Flora reception is patchy: gaps of several hours are normal
 DEFAULT_CONFIG = {
     "place": {"name": "Wiesbaden, Hessen, Deutschland", "lat": 50.0826, "lon": 8.24,
@@ -304,6 +305,30 @@ def reading_time(data):
         return now()
 
 
+def store_late(table, key, name, row):
+    """Stores a reading that arrives long after it was measured, with its real time: the broker of the house keeps the
+    messages while it can't reach the server. One per saving interval, like the rest. Returns whether it was late."""
+    seen = row["last_reading"]
+    if seen >= (datetime.now() - timedelta(minutes=LATE_READING_MINUTES)).isoformat(timespec="seconds"):
+        return False
+    with lock:
+        id_ = ieee_by_name.get(name)
+    if id_ is None:
+        return True
+    start = (datetime.fromisoformat(seen) - timedelta(minutes=int(read_config()["interval_minutes"]))).isoformat(timespec="seconds")
+    row = {**row, "timestamp": seen, key: id_}
+    try:
+        with connection() as conn:
+            # Meanwhile the previous value kept being stored as if it were still valid
+            conn.execute(f"DELETE FROM {table} WHERE {key} = ? AND timestamp > ? AND last_reading < ?", (id_, seen, seen))
+            if not conn.execute(f"SELECT 1 FROM {table} WHERE {key} = ? AND last_reading > ? AND last_reading <= ?",
+                                (id_, start, seen)).fetchone():
+                conn.execute(f"INSERT OR IGNORE INTO {table} ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
+    except sqlite3.Error as e:  # a database error must not kill the MQTT thread
+        print(f"Late reading not stored: {e}", flush=True)
+    return True
+
+
 def mark_changed():
     global live_version
     with lock:
@@ -376,32 +401,37 @@ def on_message(client, userdata, msg):
     if name == "bridge" or not isinstance(data, dict):
         return
     if isinstance(data.get("power"), (int, float)):
-        on_plug_message(name, data)
+        on_plug_message(name, data, msg.retain)
         return
     if "temperature" not in data:
         return
     with lock:
         if ieee_by_name and name not in ieee_by_name:
             return  # old message from a renamed/removed device
-        latest[name] = {
+        latest[name] = reading = {
             "temperature": data.get("temperature"),
             "humidity": data.get("humidity"),
             "battery": data.get("battery"),
             "linkquality": data.get("linkquality"),
             "last_reading": reading_time(data),
         }
+    if not msg.retain:
+        store_late("readings", "sensor", name, reading)
     mark_changed()
 
 
-def on_plug_message(name, data):
+def on_plug_message(name, data, retained=False):
     """Keeps the latest report of a smart plug and its power, to store the mean and the peak of the interval."""
     values = {k: data.get(k) for k in PLUG_KEYS}
+    reading = {**{c: values[c] for c in PLUG_COLS if c in values}, "power_max": values["power"], "last_reading": reading_time(data)}
+    late = not retained and store_late("power_readings", "plug", name, reading)
     with lock:
         if ieee_by_name and name not in ieee_by_name:
             return  # old message from a renamed/removed device
         previous = plugs_latest.get(name, {})
-        plugs_latest[name] = {**values, "last_reading": reading_time(data)}
-        plug_samples.setdefault(name, []).append(values["power"])
+        plugs_latest[name] = {**values, "last_reading": reading["last_reading"]}
+        if not late:
+            plug_samples.setdefault(name, []).append(values["power"])
     # Plugs report every few seconds: the browser is only told when something other than the signal changed
     if any(previous.get(k) != v for k, v in values.items() if k != "linkquality"):
         mark_changed()

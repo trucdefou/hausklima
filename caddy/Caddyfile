@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	@mcp path /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	reverse_proxy @mcp mcp:8000
+	reverse_proxy panel:8000 {
+		# The dashboard limits the failed sign-ins per address and reads it from this header
+		header_up CF-Connecting-IP {remote_host}
+	}
+}
