@@ -25,10 +25,13 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Supports manual sensors for rooms without a Zigbee sensor.
 - Logs Xiaomi Mi Flora plant sensors over Bluetooth (soil moisture, light, fertility, soil temperature) in a dashboard of their own, with an ideal range per plant and a warning when it needs water or fertiliser.
 - Has a separate Plants space (picked next to the title in the sidebar) with its own dashboard, history and encyclopedia of preloaded and custom species (care notes and ideal ranges). Each plant has a name, a species, a Mi Flora sensor and a location (a room or outdoors); its warnings and tooltips compare the soil readings and the air of that room with the ranges of its species.
+- Has a separate Electricity space for Zigbee smart plugs that measure consumption: current power, voltage and current, kWh of today, yesterday and this month and the history of power and daily consumption. Each price per kWh, with its fixed monthly fee (Settings → Tariff), holds from its date until the next one, so a price change doesn't alter past costs, and Periods adds up the energy and cost of each tariff. The fixed fee is left out unless it is turned on in the same section.
 - Tracks heating, hot water and cold water meter readings, with billing periods and consumption calculation. Hot water is rated against the Warmwasserspiegel; cold water is only counted.
-- Exports temperatures, windows, thermostats and consumption to CSV.
+- Exports temperatures, windows, thermostats, consumption and electricity to CSV.
+- Each space (home climate, plants, electricity) has its own settings and sensor list; only the General section is shared.
 - Available in Spanish, English and German; the language is picked from the browser.
-- Password-protected.
+- Protected with users: administrators, and read-only users who see everything but can't change it.
+- Includes an MCP server so that AI agents can query all the data, with sign-in through the users of the dashboard.
 
 ## Screenshots
 
@@ -89,7 +92,9 @@ The frontend is plain static files (CoreUI, Chart.js, chartjs-plugin-zoom, flatp
 
    | Variable         | Description                                                  |
    |------------------|--------------------------------------------------------------|
-   | `PANEL_PASSWORD` | Password to log in to the dashboard                          |
+   | `PANEL_PASSWORD` | Password of the first user, `admin` (see [Users](#users))     |
+   | `MCP_INTERNAL_KEY` | Key shared with the MCP server: `openssl rand -hex 32`    |
+   | `PUBLIC_URL`     | Optional: HTTPS address of the dashboard, to connect AI agents |
    | `ZIGBEE_DONGLE`  | Stable path to the dongle: run `ls /dev/serial/by-id/` to find it |
 
 3. Create the Zigbee2MQTT configuration at `zigbee2mqtt/data/configuration.yaml`. That folder isn't in the repo because it holds the Zigbee network key:
@@ -154,7 +159,7 @@ The Xiaomi Mi Flora / Flower Care sensor (HHCCJCY01, sold "for the Mijia app") u
    ```
 
    A Mi Flora shows up with `"model_id":"HHCCJCY01HHCC"` and the fields `moi` (soil moisture %), `lux`, `fer` (conductivity µS/cm) and `tempc`.
-4. In the dashboard, switch to **Plants** with the selector next to the title in the sidebar (the home space only shows the rooms). Press **Create plant** on the sensor card (or **New plant**), give it a name, the room where it stands (or outdoors) and its species from the **Encyclopedia**, which comes with common houseplants preloaded; duplicate one there to adjust its ranges. A plant without a species uses generic ranges.
+4. In the dashboard, switch to **Plants** with the selector next to the title in the sidebar (the home space only shows the rooms). Press **Create plant** on the sensor card (or **New plant**), give it a name, the room where it stands (or outdoors) and its species from the **Encyclopedia**, which comes with common houseplants preloaded; duplicate one there to adjust its ranges. A plant without a species uses generic ranges. A sensor can move to another plant: each one keeps its own history.
 
 If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` in `docker-compose.yml` to see what it receives. Battery level is not included in the passive advertisements, so it usually shows as empty.
 
@@ -165,7 +170,7 @@ If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` i
 3. In the dashboard, open **Settings → Notifications**, paste the token and press **Detect chat** (or type the chat ID).
 4. Press **Send test**, choose what to be notified about, turn the notifications on and save.
 
-Humidity and temperature use the recommended ranges of **Settings → General**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
+Humidity and temperature use the recommended ranges of **Settings → Rooms and climate**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
 
 There are separate notifications for sensor problems in rooms and plants, all off by default:
 
@@ -177,25 +182,58 @@ They wait 5 extra minutes to ignore brief drops. Each problem is notified once, 
 
 The token is stored in `data/telegram.json` and is never sent back to the browser. If another program already receives messages with the same token, sending still works, but type the chat ID by hand: detecting it interferes with that program.
 
+## Users
+
+The first time it starts, the dashboard creates the user `admin` with the `PANEL_PASSWORD` of `.env`. After that the variable is no longer used: passwords are changed in **Settings → Users and access**, where administrators also create users, deactivate them and revoke their access.
+
+Changing a password or deactivating a user closes their sessions and revokes their agents and tokens at once.
+
+If you lose the password of the only administrator, stop the dashboard, delete `data/auth.db` and start it again: `admin` is created again with `PANEL_PASSWORD`. Every other user and token is lost.
+
+## AI agents (MCP)
+
+The `mcp` service lets an AI agent query the data: current state, history of rooms, plants and electricity, windows, thermostats, heating and water, house metrics and free SQL queries. Everything is **read-only**, and the Telegram token, the passwords and the coordinates of the house are never included.
+
+1. Set `MCP_INTERNAL_KEY` in `.env` (`openssl rand -hex 32`). It is the key the two containers share.
+2. Set `PUBLIC_URL` to the HTTPS address of the dashboard, e.g. `https://house.example.com`.
+3. Send `/mcp` and its metadata to the port 8093 of this machine, and everything else to the dashboard (8082). In a Cloudflare Tunnel, add a public hostname **above** the one of the dashboard, with the same hostname:
+
+   | Field   | Value                                             |
+   |---------|---------------------------------------------------|
+   | Path    | `^/(mcp\|\.well-known/oauth-protected-resource)`   |
+   | Service | `http://localhost:8093`                           |
+
+   If Cloudflare Access or bot protection covers that hostname, it has to let through `/mcp`, `/oauth/` and `/.well-known/`.
+4. Run `docker compose up -d --build`.
+
+Then connect the agent:
+
+- **Agents that can sign in (OAuth)**: add a remote MCP server (Streamable HTTP) with the address `https://house.example.com/mcp`, and sign in with a user of the dashboard.
+- **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8093/mcp`.
+
+What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section.
+
 ## Data
 
 Everything the dashboard generates lives in `data/`:
 
 | File             | Contents                                                     |
 |------------------|--------------------------------------------------------------|
-| `climate.db`     | SQLite database with readings, windows, thermostats, meters and plant readings |
+| `climate.db`     | SQLite database with readings, windows, thermostats, meters, plant readings and smart plug readings |
+| `auth.db`        | Users, and hashes of passwords and access tokens (keep it private) |
 | `config.json`    | Location, room names, interval and ranges                    |
 | `telegram.json`  | Telegram bot token, chats and events to notify (keep it private) |
 | `climate_alerts.json` | Rooms already notified as out of range                   |
 | `sensor_alerts.json` | Sensors already notified as disconnected or without data  |
 | `.session_key`   | Key used to sign session cookies (created automatically)     |
 
-To back up, copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
+To back up, stop the dashboard (`docker compose stop panel`), because recent changes may still be in the `-wal` files next to each database, and copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
 
 ## Security
 
 - Mosquitto accepts anonymous connections (`allow_anonymous true`). It's meant for a local network: don't expose port 1883 to the internet.
 - The Zigbee2MQTT UI (8081) has no password.
+- The MCP server only listens on this machine (port 8093). Publish it over HTTPS, never directly on the network.
 - The dashboard uses plain HTTP without TLS. To access it from outside your home, use a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS.
 
 ## License
