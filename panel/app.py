@@ -10,6 +10,7 @@
 import calendar
 import csv
 import glob
+import gzip
 import io
 import json
 import math
@@ -23,6 +24,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+from bisect import bisect_left, bisect_right
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
@@ -173,6 +175,8 @@ DEFAULT_CONFIG = {
         ]},
     },
 }
+COMPRESSED_TYPES = {"text/html", "text/css", "text/csv", "text/javascript", "application/javascript", "application/json", "image/svg+xml"}
+COMPRESS_FROM_BYTES = 1000
 LIVE_SECONDS_RANGE = (3, 300)
 HEIZ_SOURCES = ("Erdgas", "Heizöl", "Fernwärme", "Wärmepumpe", "Holzpellets")
 REF_LIMITS = {"humidity_ref": (0, 100, "err.humidity_ref"), "temp_ref": (-10, 40, "err.temp_ref")}
@@ -552,6 +556,8 @@ CREATE TABLE IF NOT EXISTS readings (
     PRIMARY KEY (timestamp, sensor)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS readings_by_sensor ON readings (sensor, timestamp);
+-- By the time of the measurement; the queries must use the same expression
+CREATE INDEX IF NOT EXISTS readings_by_measured ON readings (sensor, COALESCE(last_reading, timestamp));
 
 CREATE TABLE IF NOT EXISTS windows (
     id     TEXT PRIMARY KEY,
@@ -1861,6 +1867,21 @@ def csv_response(file, columns, rows, lang):
 
 # ---------- routes ----------
 
+@app.after_request
+def compress(response):
+    """Sends pages, scripts and data compressed. Not what must not be stored: those answers carry secrets, and the size
+    of a compressed answer gives hints about its content."""
+    response.vary.add("Accept-Encoding")
+    if (response.status_code != 200 or request.method == "HEAD" or response.content_encoding
+            or response.cache_control.no_store or response.mimetype not in COMPRESSED_TYPES
+            or not request.accept_encodings["gzip"] or (response.content_length or 0) < COMPRESS_FROM_BYTES):
+        return response
+    response.direct_passthrough = False   # files are sent without reading them unless told otherwise
+    response.set_data(gzip.compress(response.get_data(), 5))
+    response.content_encoding = "gzip"
+    return response
+
+
 @app.errorhandler(HTTPException)
 def error_json(e):
     return jsonify(error=e.description), e.code
@@ -2152,27 +2173,30 @@ def measured_series(conn, sensor):
     return sorted(points, key=lambda p: p[0])
 
 
+def until_moment(series, moment):
+    """How many points of the series (sorted by time) are not later than a moment."""
+    return bisect_right(series, moment, key=lambda p: p[0])
+
+
 def interpolate(series, moment, index):
     """Value of column 'index' at a moment, between the two neighboring readings (None if they are too far apart)."""
-    previous = [p for p in series if p[0] <= moment and p[index] is not None]
-    following = [p for p in series if p[0] >= moment and p[index] is not None]
-    if not previous or not following:
-        return None
-    a, b = previous[-1], following[0]
-    if a[0] == b[0]:
-        return a[index]
-    if b[0] - a[0] > timedelta(minutes=MAX_GAP_MINUTES):
+    split = until_moment(series, moment)
+    a = next((series[i] for i in range(split - 1, -1, -1) if series[i][index] is not None), None)
+    if a is None or a[0] == moment:
+        return a and a[index]
+    b = next((series[i] for i in range(split, len(series)) if series[i][index] is not None), None)
+    if b is None or b[0] - a[0] > timedelta(minutes=MAX_GAP_MINUTES):
         return None
     return a[index] + (b[index] - a[index]) * (moment - a[0]) / (b[0] - a[0])
 
 
 def opening_effect(series, start_at, end_at, next):
     """Humidity and temperature before, at the minimum and one hour later. None if there were no real readings during the opening."""
-    previous = [p for p in series if start_at - timedelta(minutes=MINUTES_BEFORE_OPENING) <= p[0] <= start_at]
-    during = [p for p in series if start_at < p[0] <= end_at + timedelta(minutes=MINUTES_AFTER_CLOSING)]
-    if not previous or not during:
+    opening = until_moment(series, start_at)
+    during = series[opening:until_moment(series, end_at + timedelta(minutes=MINUTES_AFTER_CLOSING))]
+    if not opening or not during or series[opening - 1][0] < start_at - timedelta(minutes=MINUTES_BEFORE_OPENING):
         return None
-    before, res = previous[-1], {}
+    before, res = series[opening - 1], {}
     for key, index in (("hum", 2), ("temp", 1)):
         valid = [p for p in during if p[index] is not None]
         if before[index] is None or not valid:
@@ -2203,7 +2227,7 @@ def nightly_drops(series, outdoor, windows):
         ta, tb = interpolate(series, a, 1), interpolate(series, b, 1)
         if ta is None or tb is None or any(i < b and f > a for i, f in windows):
             continue
-        exterior = [p[1] for p in outdoor if a <= p[0] <= b]
+        exterior = [p[1] for p in outdoor[bisect_left(outdoor, a, key=lambda p: p[0]):until_moment(outdoor, b)]]
         res.append({"drop": ta - tb, "outdoor": statistics.mean(exterior) if exterior else None})
     return res
 
