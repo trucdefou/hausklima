@@ -33,6 +33,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 
 import auth
+import backups
 import internal_api
 import oauth_web
 import telegram_notify
@@ -1061,6 +1062,10 @@ def alert_loop():
             check_sensor_alerts(sensor_alerts, read_config(), started, downtime)
         except Exception as e:  # noqa: BLE001  # the loop must not die
             print(f"Error checking the sensor alerts: {e}", flush=True)
+        try:
+            backups.check_alert(telegram_notify.notify_backup)
+        except Exception as e:  # noqa: BLE001  # the loop must not die
+            print(f"Error checking the backups: {e}", flush=True)
 
 
 # ---------- outdoor weather ----------
@@ -3502,6 +3507,31 @@ def telegram_request():
     if not token:
         raise telegram_notify.TelegramError("err.telegram_no_token")
     return data, token
+
+
+@app.get("/api/backup")
+def api_backup():
+    return jsonify(backups.state())
+
+
+@app.put("/api/backup")
+def api_save_backup():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, "err.invalid_data")
+    try:
+        backups.save_settings(data)
+    except backups.BackupSettingsError as e:
+        abort(400, str(e))
+    return jsonify(backups.state())
+
+
+@app.post("/api/backup/run")
+def api_run_backup():
+    if not backups.state()["available"]:
+        abort(409, "err.backup_unavailable")
+    backups.request_now()
+    return jsonify(backups.state()), 202
 
 
 @app.get("/api/telegram")
