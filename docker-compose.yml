@@ -68,7 +68,7 @@ services:
       - MCP_INTERNAL_KEY=${MCP_INTERNAL_KEY:-}
 
   # MCP server: lets AI agents query the data. It has no access to data/, only to the read-only API of the panel.
-  # Port 8083 is only open on this machine: cloudflared publishes it over HTTPS as <PUBLIC_URL>/mcp.
+  # Port 8093 is only open on this machine: cloudflared publishes it over HTTPS as <PUBLIC_URL>/mcp.
   mcp:
     build: ./mcp_server
     container_name: hausklima-mcp
@@ -76,7 +76,7 @@ services:
     depends_on:
       - panel
     ports:
-      - "127.0.0.1:8083:8000"
+      - "127.0.0.1:8093:8000"
     environment:
       - TZ=Europe/Berlin
       - PANEL_URL=http://panel:8000

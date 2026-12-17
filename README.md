@@ -196,12 +196,12 @@ The `mcp` service lets an AI agent query the data: current state, history of roo
 
 1. Set `MCP_INTERNAL_KEY` in `.env` (`openssl rand -hex 32`). It is the key the two containers share.
 2. Set `PUBLIC_URL` to the HTTPS address of the dashboard, e.g. `https://house.example.com`.
-3. Send `/mcp` and its metadata to the port 8083 of this machine, and everything else to the dashboard (8082). In a Cloudflare Tunnel, add a public hostname **above** the one of the dashboard, with the same hostname:
+3. Send `/mcp` and its metadata to the port 8093 of this machine, and everything else to the dashboard (8082). In a Cloudflare Tunnel, add a public hostname **above** the one of the dashboard, with the same hostname:
 
    | Field   | Value                                             |
    |---------|---------------------------------------------------|
    | Path    | `^/(mcp\|\.well-known/oauth-protected-resource)`   |
-   | Service | `http://localhost:8083`                           |
+   | Service | `http://localhost:8093`                           |
 
    If Cloudflare Access or bot protection covers that hostname, it has to let through `/mcp`, `/oauth/` and `/.well-known/`.
 4. Run `docker compose up -d --build`.
@@ -210,7 +210,7 @@ Then connect the agent:
 
 - **claude.ai**: Settings → Connectors → Add custom connector, with the address `https://house.example.com/mcp`.
 - **Claude Code**: `claude mcp add --transport http hausklima https://house.example.com/mcp`, and then `/mcp` to sign in.
-- **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8083/mcp`.
+- **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8093/mcp`.
 
 What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section.
 
@@ -234,7 +234,7 @@ To back up, stop the dashboard (`docker compose stop panel`), because recent cha
 
 - Mosquitto accepts anonymous connections (`allow_anonymous true`). It's meant for a local network: don't expose port 1883 to the internet.
 - The Zigbee2MQTT UI (8081) has no password.
-- The MCP server only listens on this machine (port 8083). Publish it over HTTPS, never directly on the network.
+- The MCP server only listens on this machine (port 8093). Publish it over HTTPS, never directly on the network.
 - The dashboard uses plain HTTP without TLS. To access it from outside your home, use a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS.
 
 ## License

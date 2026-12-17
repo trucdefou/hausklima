@@ -24,7 +24,7 @@ from panel_client import PanelError, call
 
 PORT = int(os.environ.get("PORT", "8000"))
 # Without PUBLIC_URL there is no OAuth, only personal tokens; the metadata needs some address anyway
-PUBLIC_URL = os.environ.get("PUBLIC_URL", "").strip().rstrip("/") or "http://localhost:8083"
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "").strip().rstrip("/") or "http://localhost:8093"
 RESOURCE = PUBLIC_URL + "/mcp"
 MAX_EVENTS = 200
 
