@@ -8,12 +8,16 @@ echo "$HOUSE_ID:$HOUSE_KEY" > "$psk"
 cat > "$acl" <<EOF
 user $HOUSE_ID
 topic write zigbee2mqtt/#
-topic write home/TheengsGateway/BTtoMQTT/#
+topic write home/plants/timed
 EOF
 cat > "$conf" <<EOF
 per_listener_settings true
 persistence true
 persistence_location /mosquitto/data/
+autosave_interval 300
+# What arrives while the panel is stopped waits here
+queue_qos0_messages true
+max_queued_messages 100000
 log_dest stdout
 
 listener 1883

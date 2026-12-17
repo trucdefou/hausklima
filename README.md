@@ -151,7 +151,7 @@ sensors ──► zigbee2mqtt / theengs ──► mosquitto ──TLS──► m
 
 - Zigbee2MQTT doesn't change: it publishes to the broker of the house, which forwards the readings encrypted with a key shared with the server.
 - The connection goes out from the house, so its router needs no open ports. It only goes one way: the server can't control the Zigbee network.
-- Without internet, the broker of the house keeps the messages and sends them later. Temperatures and plugs are then stored with their real time; plant sensors send no time, so their history keeps the gap.
+- Without internet, the broker of the house keeps the messages and sends them later. They are then stored with their real time. Plant sensors send none, so the `plant-times` service adds the time at which each message arrives.
 - One house per server.
 
 **Server** (a domain pointing to it, and ports 80, 443 and 8883 open):

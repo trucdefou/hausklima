@@ -54,3 +54,17 @@ services:
       - PUBLISH_ALL=false   # only devices Theengs can decode (not every phone or headset nearby)
       - DISCOVERY=false     # no Home Assistant discovery messages
       - LOG_LEVEL=WARNING
+
+  # The plant sensors send no time: adds the one at which each message arrives, so that the server can store with its
+  # real time what had to wait for the connection
+  plant-times:
+    image: eclipse-mosquitto:2.0.20
+    container_name: plant-times
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    command: sh /start.sh
+    volumes:
+      - ./mosquitto/remote/plant-times.sh:/start.sh:ro
+    environment:
+      - TZ=Europe/Berlin

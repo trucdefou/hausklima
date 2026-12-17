@@ -29,11 +29,11 @@ bridge_protocol_version mqttv311
 cleansession false
 notifications false
 try_private false
-restart_timeout 5 60
+restart_timeout 5 30
 topic zigbee2mqtt/+ out 1
 topic zigbee2mqtt/+/availability out 1
 topic zigbee2mqtt/bridge/devices out 1
-topic home/TheengsGateway/BTtoMQTT/+ out 1
+topic home/plants/timed out 1
 EOF
 chown mosquitto:mosquitto "$conf" && chmod 600 "$conf"
 exec /usr/sbin/mosquitto -c "$conf"

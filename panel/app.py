@@ -12,6 +12,7 @@ import csv
 import glob
 import io
 import json
+import math
 import os
 import secrets
 import sqlite3
@@ -39,9 +40,14 @@ from species import BUILTIN_SPECIES
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
+# With a fixed name, the broker keeps for the dashboard the messages that arrive while it is stopped
+MQTT_CLIENT_ID = os.environ.get("MQTT_CLIENT_ID", "")
 BASE_TOPIC = os.environ.get("BASE_TOPIC", "zigbee2mqtt")
 # Theengs Gateway publishes every decoded BLE device under <PLANT_TOPIC>/<MAC without colons>
 PLANT_TOPIC = os.environ.get("PLANT_TOPIC", "home/TheengsGateway/BTtoMQTT")
+# The same messages with the time they were received in the house, when the dashboard runs on a server (plant-times in
+# docker-compose.house.yml): {"received": ..., "topic": <original topic>, "data": <original message>}
+TIMED_PLANT_TOPIC = os.environ.get("TIMED_PLANT_TOPIC", "home/plants/timed")
 # The panel publishes the list of open windows here for other services, such as a Telegram bot
 EVENT_TOPIC = os.environ.get("EVENT_TOPIC", "hausklima")
 WEATHER_INTERVAL = int(os.environ.get("WEATHER_INTERVAL_SECONDS", "600"))
@@ -176,6 +182,7 @@ plants_latest = {}    # Mi Flora id: {column: (value, time received)} (Theengs p
 plugs_latest = {}     # friendly_name -> latest report of a smart plug
 plug_samples = {}     # friendly_name -> watts reported since the last stored row
 ieee_by_name = {}   # friendly_name -> ieee_address
+pending_late = []        # late readings received before the list of devices: arguments of store_late()
 sensor_connection = {}   # ieee_address -> "online" / "offline" (Zigbee2MQTT availability)
 pending_connection = {}  # friendly_name -> state received before its IEEE address is known
 live_version = 0         # increases with every new datum; the browser polls it to know when to refresh
@@ -289,10 +296,8 @@ def requested_lang():
 
 def on_connect(client, userdata, flags, reason_code, properties):
     print(f"Connected to MQTT ({reason_code})", flush=True)
-    client.subscribe(f"{BASE_TOPIC}/+")
-    client.subscribe(f"{BASE_TOPIC}/+/availability")
-    client.subscribe(f"{BASE_TOPIC}/bridge/devices")
-    client.subscribe(f"{PLANT_TOPIC}/+")
+    client.subscribe([(topic, 1) for topic in (f"{BASE_TOPIC}/bridge/devices", f"{BASE_TOPIC}/+", f"{BASE_TOPIC}/+/availability",
+                                               f"{PLANT_TOPIC}/+", TIMED_PLANT_TOPIC)])
     publish_open_windows()
 
 
@@ -313,6 +318,8 @@ def store_late(table, key, name, row):
         return False
     with lock:
         id_ = ieee_by_name.get(name)
+        if not ieee_by_name:
+            pending_late.append((table, key, name, row))   # just started: the list of devices is still to arrive
     if id_ is None:
         return True
     start = (datetime.fromisoformat(seen) - timedelta(minutes=int(read_config()["interval_minutes"]))).isoformat(timespec="seconds")
@@ -320,7 +327,7 @@ def store_late(table, key, name, row):
     try:
         with connection() as conn:
             # Meanwhile the previous value kept being stored as if it were still valid
-            conn.execute(f"DELETE FROM {table} WHERE {key} = ? AND timestamp > ? AND last_reading < ?", (id_, seen, seen))
+            conn.execute(f"DELETE FROM {table} WHERE {key} = ? AND timestamp >= ? AND last_reading < ?", (id_, seen, seen))
             if not conn.execute(f"SELECT 1 FROM {table} WHERE {key} = ? AND last_reading > ? AND last_reading <= ?",
                                 (id_, start, seen)).fetchone():
                 conn.execute(f"INSERT OR IGNORE INTO {table} ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
@@ -335,18 +342,40 @@ def mark_changed():
         live_version += 1
 
 
-def on_plant_message(msg, data):
-    """Merges a Theengs Gateway advertisement into the latest values of that Mi Flora."""
+def on_plant_message(topic, data, received=None):
+    """Merges a Theengs Gateway advertisement into the latest values of that Mi Flora. received: when it reached the
+    house, if it is known; otherwise, now."""
     if not isinstance(data, dict) or not str(data.get("model_id", "")).startswith(PLANT_MODELS):
         return
-    plant = msg.topic.rsplit("/", 1)[-1].upper()
+    plant = topic.rsplit("/", 1)[-1].upper()
     values = {col: data[key] for key, col in PLANT_KEYS.items() if isinstance(data.get(key), (int, float))}
     if not values:
         return
-    received = now()
+    received = received or now()
+    if received < (datetime.now() - timedelta(minutes=LATE_READING_MINUTES)).isoformat(timespec="seconds"):
+        store_late_plant(plant, values, received)
+        if any(p["sensor"] == plant and received < p["sensor_since"] for p in read_plant_entities()):
+            return   # measured before the current plant had the sensor
     with lock:
-        plants_latest.setdefault(plant, {}).update({col: (value, received) for col, value in values.items()})
+        fields = plants_latest.setdefault(plant, {})
+        fields.update({col: (value, received) for col, value in values.items() if col not in fields or fields[col][1] <= received})
     mark_changed()
+
+
+def store_late_plant(plant, values, received):
+    """Like store_late(), but each advertisement carries a single value: those of the same saving interval share the row."""
+    interval = int(read_config()["interval_minutes"]) * 60
+    slot = datetime.fromtimestamp(math.ceil(datetime.fromisoformat(received).timestamp() / interval) * interval)
+    if slot > datetime.now():
+        return   # the next save includes it
+    row = {"timestamp": slot.isoformat(timespec="seconds"), "sensor": plant, **values, "last_reading": received}
+    try:
+        with connection() as conn:
+            conn.execute(f"INSERT INTO plant_readings ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)}) "
+                         "ON CONFLICT (timestamp, sensor) DO UPDATE SET "
+                         + ", ".join(f"{c} = excluded.{c}" for c in [*values, "last_reading"]), row)
+    except sqlite3.Error as e:  # a database error must not kill the MQTT thread
+        print(f"Late plant reading not stored: {e}", flush=True)
 
 
 def plant_snapshot(limit):
@@ -369,7 +398,14 @@ def on_message(client, userdata, msg):
     except ValueError:
         return
     if msg.topic.startswith(PLANT_TOPIC + "/"):
-        on_plant_message(msg, data)
+        on_plant_message(msg.topic, data)
+        return
+    if msg.topic == TIMED_PLANT_TOPIC:
+        try:
+            received = datetime.fromisoformat(data["received"]).astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
+            on_plant_message(data["topic"], data["data"], min(received, now()))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            pass   # not a message of the house
         return
     if msg.topic.endswith("/availability"):
         name = msg.topic[len(BASE_TOPIC) + 1:-len("/availability")]
@@ -393,6 +429,11 @@ def on_message(client, userdata, msg):
                     plug_samples.pop(name, None)
             pending = dict(pending_connection)
             pending_connection.clear()
+            late = list(pending_late)
+            pending_late.clear()
+        if ieee_by_name:
+            for reading in late:
+                store_late(*reading)
         for name, state in pending.items():
             update_connection_state(name, state)
         close_outages_of_removed()
@@ -3505,7 +3546,9 @@ def main():
     init_db()
     restore_plants_latest()
     global mqtt_client
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"panel-{uuid.uuid4().hex[:8]}")
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=MQTT_CLIENT_ID or f"panel-{uuid.uuid4().hex[:8]}",
+                         clean_session=not MQTT_CLIENT_ID)
+    client.reconnect_delay_set(1, 30)
     mqtt_client = client
     client.on_connect = on_connect
     client.on_message = on_message

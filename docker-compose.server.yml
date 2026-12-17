@@ -28,6 +28,7 @@ services:
       - ./panel:/app:ro
     environment:
       - TZ=Europe/Berlin   # the one of the house, not of the server
+      - MQTT_CLIENT_ID=panel   # the broker keeps the messages while the panel is stopped
       - PANEL_PASSWORD=${PANEL_PASSWORD:?Missing PANEL_PASSWORD in .env}   # only used to create the first user, 'admin'
       - PUBLIC_URL=https://${DOMAIN:?Missing DOMAIN in .env}
       - MCP_INTERNAL_KEY=${MCP_INTERNAL_KEY:?Missing MCP_INTERNAL_KEY in .env}
