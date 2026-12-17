@@ -11,11 +11,13 @@ os.environ.update(DATA_DIR=tempfile.mkdtemp(), PANEL_PASSWORD="old-pass", PUBLIC
 
 import pytest  # noqa: E402
 
+import access  # noqa: E402
 import app as panel  # noqa: E402
 import auth  # noqa: E402
+import database  # noqa: E402
 
-panel.init_db()
-panel.time.sleep = lambda seconds: None   # the delay after a wrong password
+database.init_db()
+access.time.sleep = lambda seconds: None   # the delay after a wrong password
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +27,7 @@ def clean():
         conn.execute("DELETE FROM users")
         conn.execute("DELETE FROM oauth_clients")
         auth.insert_user(conn, "admin", "old-pass", "admin")
-    for throttle in (panel.failures_by_address, panel.failures_by_user, panel.oauth_web.registrations):
+    for throttle in (access.failures_by_address, access.failures_by_user, access.oauth_web.registrations):
         throttle.events.clear()
 
 

@@ -5,7 +5,9 @@ import zipfile
 
 import pytest
 
-import app as panel
+import plants
+from database import connection
+from database import init_db
 
 SENSOR = "AABBCCDDEEFF"
 
@@ -13,14 +15,14 @@ SENSOR = "AABBCCDDEEFF"
 @pytest.fixture
 def clock(monkeypatch):
     """Sets the time of the dashboard, which starts without plants."""
-    with panel.connection() as conn:
+    with connection() as conn:
         for table in ("plants", "plant_assignments", "plant_readings"):
             conn.execute(f"DELETE FROM {table}")
-    return lambda time: monkeypatch.setattr(panel, "now", lambda: time)
+    return lambda time: monkeypatch.setattr(plants, "now", lambda: time)
 
 
 def store(*days):
-    with panel.connection() as conn:
+    with connection() as conn:
         conn.executemany("INSERT INTO plant_readings (timestamp, sensor, moisture) VALUES (?, ?, ?)",
                          [(f"2026-01-{day:02}T12:00:00", SENSOR, day) for day in days])
 
@@ -99,9 +101,9 @@ def test_exports_name_the_plant_of_each_reading(admin, clock):
 
 def test_existing_plants_get_their_assignment(admin, clock):
     store(1, 2)
-    with panel.connection() as conn:
+    with connection() as conn:
         conn.execute("INSERT INTO plants (id, name, sensor, sensor_since) VALUES ('plant_old', 'Old', ?, '2026-01-02T00:00:00')",
                      (SENSOR,))
-    panel.init_db()
-    panel.init_db()
+    init_db()
+    init_db()
     assert history(admin) == {"plant_old": [2]}

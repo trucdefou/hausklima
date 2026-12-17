@@ -7,6 +7,7 @@ from starlette.testclient import TestClient
 from werkzeug.serving import make_server
 
 import app as panel
+from database import connection
 import auth
 import panel_client
 import server
@@ -21,7 +22,7 @@ def mcp():
     web = make_server("127.0.0.1", 0, panel.app, threaded=True)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     panel_client.PANEL_URL = f"http://127.0.0.1:{web.server_port}"
-    with panel.connection() as conn:
+    with connection() as conn:
         conn.executemany("INSERT OR REPLACE INTO readings (timestamp, sensor, temperature, humidity) VALUES (?, ?, ?, ?)",
                          [("2026-01-01T10:00:00", "outdoor", 2, 80), ("2026-01-01T10:30:00", "outdoor", 4, 70)])
     with TestClient(server.create_app(), base_url="https://house.example") as client:
@@ -83,7 +84,7 @@ def test_history(mcp, token):
 
 
 def test_plant_history_after_moving_the_sensor(mcp, token):
-    with panel.connection() as conn:
+    with connection() as conn:
         conn.executemany("INSERT INTO plants (id, name, sensor, sensor_since) VALUES (?, ?, ?, ?)",
                          [("plant_a", "Ivy", "", ""), ("plant_b", "Fern", "001122334455", "2026-01-02T00:00:00")])
         conn.executemany("INSERT INTO plant_assignments (sensor, since, until, plant) VALUES ('001122334455', ?, ?, ?)",
@@ -126,7 +127,7 @@ def test_sql_is_read_only(mcp, token):
                   "VACUUM INTO '/tmp/copy.db'", "SELECT * FROM users", "SELECT zeroblob(900000000)", ""):
         error, text = use(mcp, token, "run_sql", query=query)
         assert error or json.loads(text)["rows"] == [], query
-    with panel.connection() as conn:
+    with connection() as conn:
         assert conn.execute("SELECT COUNT(*) FROM readings").fetchone()[0] >= 2
 
 

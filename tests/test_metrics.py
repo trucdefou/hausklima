@@ -19,7 +19,7 @@ def slow_interpolate(series, moment, index, gap):
 
 
 def test_interpolate_matches_the_full_search():
-    import app as metrics
+    import metrics
     rnd = random.Random(1)
     for _ in range(300):
         minutes = sorted(rnd.sample(range(300), rnd.randrange(0, 12)))

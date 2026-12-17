@@ -1,7 +1,8 @@
 """Who changed the thermostats and windows."""
 import pytest
 
-import app as panel
+import windows
+from database import connection
 from conftest import sign_in
 
 ROOM = "manual_room"
@@ -9,11 +10,11 @@ ROOM = "manual_room"
 
 @pytest.fixture(autouse=True)
 def empty(monkeypatch):
-    with panel.connection() as conn:
+    with connection() as conn:
         for table in ("change_log", "thermostats", "windows"):
             conn.execute(f"DELETE FROM {table}")
-    monkeypatch.setattr(panel, "notify_window", lambda *args: None)
-    monkeypatch.setattr(panel, "read_instantly", lambda *args: None)
+    monkeypatch.setattr(windows, "notify_window", lambda *args: None)
+    monkeypatch.setattr(windows, "read_instantly", lambda *args: None)
 
 
 def log(client):
@@ -41,7 +42,7 @@ def test_each_user_signs_their_changes(admin):
 def test_window_moves_the_thermostat(admin):
     set_level(admin, 2, timestamp="2026-01-01T10:00")
     window = admin.post("/api/windows", json={"sensor": ROOM}).json
-    with panel.connection() as conn:   # opened a while ago
+    with connection() as conn:   # opened a while ago
         conn.execute("UPDATE windows SET start_at = '2026-01-01T11:00:00'")
         conn.execute("UPDATE thermostats SET timestamp = '2026-01-01T11:00:00' WHERE level = 0")
     admin.post(f"/api/windows/{window['id']}/close")
