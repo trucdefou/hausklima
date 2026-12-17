@@ -97,7 +97,7 @@ FLOWER = "AABBCCDDEEFF"
 
 
 def receive_plant(received, **values):
-    data = {"received": received + "+0100", "topic": f"home/TheengsGateway/BTtoMQTT/{FLOWER}",
+    data = {"received": datetime.fromisoformat(received).astimezone().isoformat(), "topic": f"home/TheengsGateway/BTtoMQTT/{FLOWER}",
             "data": {"model_id": "HHCCJCY01HHCC", **values}}
     panel.on_message(None, None, SimpleNamespace(topic="home/plants/timed", payload=json.dumps(data), retain=False))
 
