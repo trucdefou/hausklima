@@ -7,13 +7,13 @@ import pytest
 
 import auth
 
-CALLBACK = "https://claude.ai/api/mcp/auth_callback"
+CALLBACK = "https://agent.example/api/mcp/auth_callback"
 VERIFIER = "v" * 50
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
 
 
 def register(client, uris=(CALLBACK,)):
-    return client.post("/oauth/register", json={"client_name": "Claude", "redirect_uris": list(uris)})
+    return client.post("/oauth/register", json={"client_name": "Test agent", "redirect_uris": list(uris)})
 
 
 def params(client_id, **changes):
@@ -61,7 +61,7 @@ def test_sign_in_returns_to_the_consent_page(anonymous):
     assert anonymous.get("/oauth/authorize", query_string=p).location == "/login"
     response = anonymous.post("/login", data={"username": "admin", "password": "old-pass"})
     assert response.location.startswith("/oauth/authorize?")
-    assert "Claude" in anonymous.get(response.location).text
+    assert "Test agent" in anonymous.get(response.location).text
 
 
 def test_pkce_and_reused_code(anonymous, granted):
@@ -115,7 +115,7 @@ def test_redirect_uris(anonymous):
         assert register(anonymous, [uri]).status_code == 400, uri
     assert auth.redirect_uri_matches("http://localhost:5000/callback", ["http://localhost:3118/callback"])
     assert not auth.redirect_uri_matches("http://localhost:5000/other", ["http://localhost:3118/callback"])
-    assert not auth.redirect_uri_matches("https://claude.ai:444/api/mcp/auth_callback", [CALLBACK])
+    assert not auth.redirect_uri_matches("https://agent.example:444/api/mcp/auth_callback", [CALLBACK])
 
 
 def test_client_name_is_escaped(admin, anonymous):

@@ -31,7 +31,7 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Each space (home climate, plants, electricity) has its own settings and sensor list; only the General section is shared.
 - Available in Spanish, English and German; the language is picked from the browser.
 - Protected with users: administrators, and read-only users who see everything but can't change it.
-- Includes an MCP server so that AI agents (Claude and others) can query all the data, with sign-in through the users of the dashboard.
+- Includes an MCP server so that AI agents can query all the data, with sign-in through the users of the dashboard.
 
 ## Screenshots
 
@@ -208,8 +208,7 @@ The `mcp` service lets an AI agent query the data: current state, history of roo
 
 Then connect the agent:
 
-- **claude.ai**: Settings → Connectors → Add custom connector, with the address `https://house.example.com/mcp`.
-- **Claude Code**: `claude mcp add --transport http hausklima https://house.example.com/mcp`, and then `/mcp` to sign in.
+- **Agents that can sign in (OAuth)**: add a remote MCP server (Streamable HTTP) with the address `https://house.example.com/mcp`, and sign in with a user of the dashboard.
 - **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8093/mcp`.
 
 What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section.
