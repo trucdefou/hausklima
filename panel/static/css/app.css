@@ -1,0 +1,78 @@
+/* Transition when switching sections and loading bar while data is requested */
+@keyframes entry { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+[id^="tab-"]:not([hidden]) { animation: entry .3s ease-out; }
+[id^="tab-"] { transition: opacity .2s; }
+body.loading [id^="tab-"]:not([hidden]) { opacity: .55; pointer-events: none; }
+#bar-load { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2000; overflow: hidden; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#bar-load.active { opacity: 1; }
+#bar-load::before { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--cui-primary); border-radius: 2px; animation: bar-load 1.1s ease-in-out infinite; }
+@keyframes bar-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { [id^="tab-"]:not([hidden]) { animation: none; } #bar-load::before { animation-duration: 3s; } }
+.wrapper { transition: padding .15s; }
+@media (min-width: 992px) { .sidebar.sidebar-fixed:not(.hide) ~ .wrapper { padding-inline-start: var(--cui-sidebar-width, 16rem); } }
+.sidebar-brand { font-weight: 600; font-size: 1.05rem; }
+.nav-icon[class*="cil-"] { font-size: 1.15rem; }
+.temp-large { font-size: 2.1rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.1; }
+.point { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.dropdown-item.active .point { box-shadow: 0 0 0 1.5px #fff; }
+.card-room { border-top-width: 3px; }
+.card-room.open { box-shadow: 0 0 0 2px var(--cui-warning); }
+.chart { position: relative; height: 320px; }
+.tabular { font-variant-numeric: tabular-nums; }
+.table td, .table th { white-space: nowrap; }
+.table td.note { white-space: normal; min-width: 7rem; max-width: 16rem; overflow-wrap: anywhere; }
+.note-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.table .col-effect { white-space: normal; min-width: 11rem; }
+/* Actions stay visible even when the table scrolls sideways */
+.table .col-actions { position: sticky; right: 0; background-color: var(--cui-card-bg, var(--cui-body-bg)); box-shadow: inset 1px 0 var(--cui-border-color); }
+.thermo-scale { position: relative; height: 1.1rem; font-size: .7rem; color: var(--cui-secondary-color); }
+.thermo-scale span { position: absolute; transform: translateX(-50%); line-height: 1; }
+.thermo-value { min-width: 2.6rem; text-align: center; }
+.thermo-value.pending { opacity: .6; }
+.flatpickr-day.selected, .flatpickr-day.selected:hover { background: var(--cui-primary); border-color: var(--cui-primary); }
+[data-coreui-theme=dark] .flatpickr-calendar { background: var(--cui-tertiary-bg); box-shadow: 0 3px 13px rgba(0,0,0,.5); }
+[data-coreui-theme=dark] .flatpickr-calendar.arrowTop:after { border-bottom-color: var(--cui-tertiary-bg); }
+[data-coreui-theme=dark] .flatpickr-calendar.arrowBottom:after { border-top-color: var(--cui-tertiary-bg); }
+[data-coreui-theme=dark] .flatpickr-months .flatpickr-month, [data-coreui-theme=dark] .flatpickr-current-month,
+[data-coreui-theme=dark] span.flatpickr-weekday, [data-coreui-theme=dark] .flatpickr-day, [data-coreui-theme=dark] .flatpickr-time input,
+[data-coreui-theme=dark] .flatpickr-time .flatpickr-time-separator { color: var(--cui-body-color); fill: var(--cui-body-color); }
+[data-coreui-theme=dark] .flatpickr-months .flatpickr-prev-month svg, [data-coreui-theme=dark] .flatpickr-months .flatpickr-next-month svg { fill: var(--cui-body-color); }
+[data-coreui-theme=dark] .flatpickr-current-month .flatpickr-monthDropdown-months { background: var(--cui-tertiary-bg); }
+[data-coreui-theme=dark] .flatpickr-day.prevMonthDay, [data-coreui-theme=dark] .flatpickr-day.nextMonthDay { color: var(--cui-secondary-color); }
+[data-coreui-theme=dark] .flatpickr-day:hover, [data-coreui-theme=dark] .flatpickr-time input:hover { background: var(--cui-secondary-bg); }
+[data-coreui-theme=dark] .flatpickr-time { border-top-color: var(--cui-border-color); }
+/* On touch screens charts start locked (the page can be scrolled over them); touching activates them */
+.chart-veil, .chart-done { display: none; }
+@media (pointer: coarse) {
+  .chart:not(.active) .chart-veil { display: flex; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center;
+                                        touch-action: pan-y pinch-zoom; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .chart-veil .badge { opacity: .85; pointer-events: none; }
+  .chart.active { outline: 2px solid var(--cui-primary); outline-offset: 4px; border-radius: 2px; }
+  .chart.active .chart-done { display: inline-flex; align-items: center; gap: .25rem; position: absolute; top: -.25rem; right: 0; z-index: 2; }
+}
+/* Full screen for a chart: only the card (header with controls + chart) fills the screen */
+.card.screen-full { position: fixed; inset: 0; z-index: 1060; margin: 0 !important; width: 100vw; height: 100vh; height: 100dvh !important;
+                          border-radius: 0; border: 0; display: flex; flex-direction: column; }
+.card.screen-full > .card-header { flex: none; flex-wrap: nowrap !important; overflow-x: auto; padding: .35rem .75rem;
+                                         padding-left: max(.75rem, env(safe-area-inset-left)); padding-right: max(.75rem, env(safe-area-inset-right)); }
+.card.screen-full > .card-header > *, .card.screen-full > .card-header .d-flex { flex-wrap: nowrap !important; flex-shrink: 0; white-space: nowrap; }
+.card.screen-full > .card-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: .5rem;
+                                       padding-left: max(.5rem, env(safe-area-inset-left)); padding-right: max(.5rem, env(safe-area-inset-right));
+                                       padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+.card.screen-full > .card-body > :not(.chart), .card.screen-full > :not(.card-header):not(.card-body) { display: none !important; }
+.card.screen-full [data-screen] { position: sticky; right: 0; z-index: 1; margin-left: auto;
+                                         background: var(--cui-body-bg); box-shadow: -.75rem 0 .5rem -.25rem var(--cui-body-bg); }
+.card.screen-full .chart { flex: 1 1 auto; height: auto; min-height: 0; outline: 0; }
+.card.screen-full .chart-veil, .card.screen-full .chart-done { display: none !important; }
+body.conn-screen-full { overflow: hidden; }
+.toast-rotate { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  .card.screen-full .toast-rotate { display: flex; position: absolute; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+                                         z-index: 3; align-items: center; gap: .4rem; pointer-events: none; white-space: nowrap; }
+}
+#dlg-confirm { z-index: 1070; }
+/* Utility classes such as d-flex use !important and would override the hidden attribute */
+[data-settings-section][hidden] { display: none !important; }
+/* A user who only reads has no settings other than their own access */
+body.viewer #nav-settings-items > li:not([data-access]) { display: none !important; }
+.modal-backdrop.conf-backdrop { z-index: 1065; }

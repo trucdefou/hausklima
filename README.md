@@ -68,6 +68,8 @@ Plant sensors take a separate path: the `theengs` service reads them over the Bl
 
 The frontend is plain static files (CoreUI, Chart.js, chartjs-plugin-zoom, flatpickr) with no build step. The libraries are vendored in `panel/static/vendor`, so the dashboard loads nothing from a CDN.
 
+In `panel/`, `app.py` only puts the parts together and starts them. There is one Python module per subject (rooms, windows, metrics, plants…), which holds its routes and its logic; `common.py`, `database.py`, `live.py` and `config.py` are what they share. The page follows the same split: `static/index.html` has the structure, `static/js/` one script per section (`common.js`, `ui.js` and `components.js` are the shared ones) and `static/js/i18n/` the texts in each language.
+
 ## Requirements
 
 - Linux with Docker and the Docker Compose v2 plugin. Tested on a Raspberry Pi running 64-bit Raspberry Pi OS.
