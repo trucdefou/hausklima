@@ -30,7 +30,8 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Exports temperatures, windows, thermostats, consumption and electricity to CSV.
 - Each space (home climate, plants, electricity) has its own settings and sensor list; only the General section is shared.
 - Available in Spanish, English and German; the language is picked from the browser.
-- Password-protected.
+- Protected with users: administrators, and read-only users who see everything but can't change it.
+- Includes an MCP server so that AI agents (Claude and others) can query all the data, with sign-in through the users of the dashboard.
 
 ## Screenshots
 
@@ -91,7 +92,9 @@ The frontend is plain static files (CoreUI, Chart.js, chartjs-plugin-zoom, flatp
 
    | Variable         | Description                                                  |
    |------------------|--------------------------------------------------------------|
-   | `PANEL_PASSWORD` | Password to log in to the dashboard                          |
+   | `PANEL_PASSWORD` | Password of the first user, `admin` (see [Users](#users))     |
+   | `MCP_INTERNAL_KEY` | Key shared with the MCP server: `openssl rand -hex 32`    |
+   | `PUBLIC_URL`     | Optional: HTTPS address of the dashboard, to connect AI agents |
    | `ZIGBEE_DONGLE`  | Stable path to the dongle: run `ls /dev/serial/by-id/` to find it |
 
 3. Create the Zigbee2MQTT configuration at `zigbee2mqtt/data/configuration.yaml`. That folder isn't in the repo because it holds the Zigbee network key:
@@ -179,6 +182,38 @@ They wait 5 extra minutes to ignore brief drops. Each problem is notified once, 
 
 The token is stored in `data/telegram.json` and is never sent back to the browser. If another program already receives messages with the same token, sending still works, but type the chat ID by hand: detecting it interferes with that program.
 
+## Users
+
+The first time it starts, the dashboard creates the user `admin` with the `PANEL_PASSWORD` of `.env`. After that the variable is no longer used: passwords are changed in **Settings → Users and access**, where administrators also create users, deactivate them and revoke their access.
+
+Changing a password or deactivating a user closes their sessions and revokes their agents and tokens at once.
+
+If you lose the password of the only administrator, stop the dashboard, delete `data/auth.db` and start it again: `admin` is created again with `PANEL_PASSWORD`. Every other user and token is lost.
+
+## AI agents (MCP)
+
+The `mcp` service lets an AI agent query the data: current state, history of rooms, plants and electricity, windows, thermostats, heating and water, house metrics and free SQL queries. Everything is **read-only**, and the Telegram token, the passwords and the coordinates of the house are never included.
+
+1. Set `MCP_INTERNAL_KEY` in `.env` (`openssl rand -hex 32`). It is the key the two containers share.
+2. Set `PUBLIC_URL` to the HTTPS address of the dashboard, e.g. `https://house.example.com`.
+3. Send `/mcp` and its metadata to the port 8083 of this machine, and everything else to the dashboard (8082). In a Cloudflare Tunnel, add a public hostname **above** the one of the dashboard, with the same hostname:
+
+   | Field   | Value                                             |
+   |---------|---------------------------------------------------|
+   | Path    | `^/(mcp\|\.well-known/oauth-protected-resource)`   |
+   | Service | `http://localhost:8083`                           |
+
+   If Cloudflare Access or bot protection covers that hostname, it has to let through `/mcp`, `/oauth/` and `/.well-known/`.
+4. Run `docker compose up -d --build`.
+
+Then connect the agent:
+
+- **claude.ai**: Settings → Connectors → Add custom connector, with the address `https://house.example.com/mcp`.
+- **Claude Code**: `claude mcp add --transport http hausklima https://house.example.com/mcp`, and then `/mcp` to sign in.
+- **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8083/mcp`.
+
+What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section.
+
 ## Data
 
 Everything the dashboard generates lives in `data/`:
@@ -186,18 +221,20 @@ Everything the dashboard generates lives in `data/`:
 | File             | Contents                                                     |
 |------------------|--------------------------------------------------------------|
 | `climate.db`     | SQLite database with readings, windows, thermostats, meters, plant readings and smart plug readings |
+| `auth.db`        | Users, and hashes of passwords and access tokens (keep it private) |
 | `config.json`    | Location, room names, interval and ranges                    |
 | `telegram.json`  | Telegram bot token, chats and events to notify (keep it private) |
 | `climate_alerts.json` | Rooms already notified as out of range                   |
 | `sensor_alerts.json` | Sensors already notified as disconnected or without data  |
 | `.session_key`   | Key used to sign session cookies (created automatically)     |
 
-To back up, copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
+To back up, stop the dashboard (`docker compose stop panel`), because recent changes may still be in the `-wal` files next to each database, and copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
 
 ## Security
 
 - Mosquitto accepts anonymous connections (`allow_anonymous true`). It's meant for a local network: don't expose port 1883 to the internet.
 - The Zigbee2MQTT UI (8081) has no password.
+- The MCP server only listens on this machine (port 8083). Publish it over HTTPS, never directly on the network.
 - The dashboard uses plain HTTP without TLS. To access it from outside your home, use a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS.
 
 ## License

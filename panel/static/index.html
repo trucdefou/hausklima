@@ -95,6 +95,8 @@
   #dlg-confirm { z-index: 1070; }
   /* Utility classes such as d-flex use !important and would override the hidden attribute */
   [data-settings-section][hidden] { display: none !important; }
+  /* A user who only reads has no settings other than their own access */
+  body.viewer #nav-settings-items > li:not([data-access]) { display: none !important; }
   .modal-backdrop.conf-backdrop { z-index: 1065; }
 </style>
 </head>
@@ -150,6 +152,7 @@
         <li class="nav-item" data-space="home plants"><a class="nav-link" href="#settings/notifications" data-tab="settings" data-section="notifications"><i class="nav-icon cil-bell"></i> <span data-i18n="settings.sec_notifications"></span></a></li>
         <li class="nav-item" data-space="power"><a class="nav-link" href="#settings/tariff" data-tab="settings" data-section="tariff"><i class="nav-icon cil-euro"></i> <span data-i18n="settings.sec_tariff"></span></a></li>
         <li class="nav-item" data-space="power"><a class="nav-link" href="#settings/plugs" data-tab="settings" data-section="plugs"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_plugs"></span></a></li>
+        <li class="nav-item" data-access><a class="nav-link" href="#settings/access" data-tab="settings" data-section="access"><i class="nav-icon cil-people"></i> <span data-i18n="settings.sec_access"></span></a></li>
       </ul>
     </li>
     <li class="nav-item"><a class="nav-link" href="/logout"><i class="nav-icon cil-account-logout"></i> <span data-i18n="nav.exit"></span></a></li>
@@ -970,6 +973,63 @@
             </form>
           </div>
         </div>
+        <div class="d-flex flex-column gap-4 mb-4" data-settings-section="access" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-user me-2"></i><strong data-i18n="access.account"></strong> <span class="text-body-secondary" id="ac-me"></span></div>
+            <div class="card-body">
+              <form class="row g-3 align-items-end" id="ac-password-form">
+                <div class="col-md-4"><label class="form-label" for="ac-current" data-i18n="access.current"></label><input type="password" class="form-control" id="ac-current" autocomplete="current-password" maxlength="200" required></div>
+                <div class="col-md-4"><label class="form-label" for="ac-new" data-i18n="access.new"></label><input type="password" class="form-control" id="ac-new" autocomplete="new-password" minlength="10" maxlength="200" required></div>
+                <div class="col-md-4"><button class="btn btn-primary" data-i18n="access.change"></button></div>
+              </form>
+              <div class="form-text" data-i18n="access.password_help"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><i class="cil-link me-2"></i><strong data-i18n="access.agents"></strong></div>
+            <div class="card-body">
+              <p class="small text-body-secondary" data-i18n="access.agents_help"></p>
+              <p class="mb-3" id="ac-url"></p>
+              <div class="table-responsive"><table class="table table-sm align-middle">
+                <thead><tr><th data-i18n="access.name"></th><th data-i18n="access.type"></th><th data-i18n="access.created"></th><th data-i18n="access.last_used"></th><th data-i18n="access.expires"></th><th></th></tr></thead>
+                <tbody id="ac-own"></tbody>
+              </table></div>
+              <form class="row g-3 align-items-end" id="ac-token-form">
+                <div class="col-md-5"><label class="form-label" for="ac-token-name" data-i18n="access.token_name"></label><input class="form-control" id="ac-token-name" maxlength="60" required></div>
+                <div class="col-md-3"><label class="form-label" for="ac-token-days" data-i18n="access.expires"></label><select class="form-select" id="ac-token-days"></select></div>
+                <div class="col-md-4"><button class="btn btn-primary" data-i18n="access.create_token"></button></div>
+              </form>
+              <div class="form-text" data-i18n="access.token_help"></div>
+              <div class="alert alert-success mt-3 mb-0" id="ac-token-new" hidden>
+                <p class="mb-2" data-i18n="access.token_once"></p>
+                <div class="input-group"><input class="form-control font-monospace" id="ac-token-value" readonly data-i18n-aria="access.token"><button type="button" class="btn btn-success" id="ac-token-copy"><i class="cil-copy me-1"></i><span data-i18n="access.copy"></span></button></div>
+              </div>
+            </div>
+          </div>
+          <div class="card" id="ac-users-card" hidden>
+            <div class="card-header"><i class="cil-people me-2"></i><strong data-i18n="access.users"></strong></div>
+            <div class="card-body">
+              <p class="small text-body-secondary" data-i18n="access.users_help"></p>
+              <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th data-i18n="access.username"></th><th data-i18n="access.role"></th><th data-i18n="access.active"></th><th data-i18n="access.last_login"></th><th></th></tr></thead>
+                <tbody id="ac-users"></tbody>
+              </table></div>
+              <form class="row g-3 align-items-end" id="ac-user-form" autocomplete="off">
+                <div class="col-md-3"><label class="form-label" for="ac-username" data-i18n="access.username"></label><input class="form-control" id="ac-username" pattern="[A-Za-z0-9._\-]{2,40}" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+                <div class="col-md-3"><label class="form-label" for="ac-user-password" data-i18n="access.password"></label><input type="password" class="form-control" id="ac-user-password" minlength="10" maxlength="200" autocomplete="new-password" required></div>
+                <div class="col-md-3"><label class="form-label" for="ac-user-role" data-i18n="access.role"></label><select class="form-select" id="ac-user-role"></select></div>
+                <div class="col-md-3"><button class="btn btn-primary" data-i18n="access.add_user"></button></div>
+              </form>
+              <div id="ac-others" hidden>
+                <h6 class="mt-4" data-i18n="access.others"></h6>
+                <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                  <thead><tr><th data-i18n="access.username"></th><th data-i18n="access.name"></th><th data-i18n="access.type"></th><th data-i18n="access.created"></th><th data-i18n="access.last_used"></th><th data-i18n="access.expires"></th><th></th></tr></thead>
+                  <tbody id="ac-others-rows"></tbody>
+                </table></div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="d-flex flex-column gap-4 mb-4" data-settings-section="home" hidden>
           <div class="card">
             <div class="card-header"><i class="cil-home me-2"></i><strong data-i18n="home.title"></strong></div>
@@ -1363,6 +1423,65 @@ const I18N = {
     'err.live_seconds': 'El valor debe estar entre 3 y 300 segundos', 'settings.live': 'Actualizar el panel cada', 'settings.seconds': 'segundos', 'settings.live_help': 'Cada cuánto consulta el navegador si hay datos nuevos. No cambia lo que se guarda en el registro.',
     'err.interval': 'El intervalo debe estar entre 1 y 1440 minutos', 'err.place': 'Ubicación inválida',
     'settings.sec_notifications': 'Notificaciones',
+    'settings.sec_access': 'Usuarios y accesos',
+    'access.account': 'Mi cuenta',
+    'access.current': 'Contraseña actual',
+    'access.new': 'Contraseña nueva',
+    'access.change': 'Cambiar contraseña',
+    'access.password_help': 'Mínimo 10 caracteres. Al cambiarla se cierran tus otras sesiones y se revocan tus agentes y tokens.',
+    'access.password_saved': 'Contraseña cambiada',
+    'access.agents': 'Agentes de IA (MCP)',
+    'access.agents_help': 'Un agente puede consultar los datos de la casa, sin modificar nada. Agregá esta dirección en el agente y autorizalo con tu usuario, o usá un token si no permite iniciar sesión.',
+    'access.url': 'Dirección',
+    'access.no_url': 'Falta PUBLIC_URL en el archivo .env: por ahora solo se pueden usar tokens.',
+    'access.name': 'Nombre',
+    'access.type': 'Tipo',
+    'access.created': 'Creado',
+    'access.last_used': 'Último uso',
+    'access.expires': 'Vence',
+    'access.kind_oauth': 'Agente',
+    'access.kind_personal': 'Token',
+    'access.none': 'Nadie tiene acceso todavía.',
+    'access.never': 'nunca',
+    'access.token': 'Token',
+    'access.token_name': 'Nombre del token',
+    'access.create_token': 'Crear token',
+    'access.days': '{n} días',
+    'access.no_expiry': 'Sin vencimiento',
+    'access.token_help': 'Se envía en la cabecera Authorization: Bearer.',
+    'access.token_once': 'Copiá el token ahora: no se vuelve a mostrar.',
+    'access.copy': 'Copiar',
+    'access.copied': 'Copiado',
+    'access.revoke': '¿Revocar este acceso?',
+    'access.revoked': 'Acceso revocado',
+    'access.users': 'Usuarios',
+    'access.users_help': 'Un administrador puede cambiar todo. Un usuario de lectura solo ve los datos y administra su cuenta.',
+    'access.username': 'Usuario',
+    'access.password': 'Contraseña',
+    'access.role': 'Rol',
+    'access.active': 'Activo',
+    'access.last_login': 'Último ingreso',
+    'access.role_admin': 'Administrador',
+    'access.role_viewer': 'Lectura',
+    'access.add_user': 'Crear usuario',
+    'access.user_created': 'Usuario creado',
+    'access.user_saved': 'Usuario guardado',
+    'access.user_delete': '¿Borrar este usuario y todos sus accesos?',
+    'access.deactivate': '¿Desactivar este usuario? Se cierran sus sesiones y se revocan sus accesos.',
+    'access.reset': 'Cambiar contraseña',
+    'access.you': 'vos',
+    'access.others': 'Accesos de otros usuarios',
+    'err.forbidden': 'Tu usuario solo tiene permiso de lectura',
+    'err.password_length': 'La contraseña debe tener entre 10 y 200 caracteres',
+    'err.username': 'El usuario debe tener entre 2 y 40 letras, números, puntos o guiones',
+    'err.username_taken': 'Ese usuario ya existe',
+    'err.role': 'Rol no válido',
+    'err.last_admin': 'Tiene que quedar al menos un administrador activo',
+    'err.own_user': 'No podés cambiar ni borrar tu propio usuario',
+    'err.current_password': 'La contraseña actual no es correcta',
+    'err.token_name': 'Falta el nombre del token',
+    'err.too_many_tokens': 'Llegaste al máximo de 20 tokens',
+    'err.too_many_attempts': 'Demasiados intentos. Probá más tarde',
     'telegram.help': 'Crea un bot con @BotFather, escríbele un mensaje y pega aquí su token.',
     'telegram.enabled': 'Enviar notificaciones',
     'telegram.token': 'Token del bot',
@@ -1640,6 +1759,65 @@ const I18N = {
     'err.live_seconds': 'The value must be between 3 and 300 seconds', 'settings.live': 'Update the dashboard every', 'settings.seconds': 'seconds', 'settings.live_help': 'How often the browser checks for new data. It does not change what is logged.',
     'err.interval': 'The interval must be between 1 and 1440 minutes', 'err.place': 'Invalid location',
     'settings.sec_notifications': 'Notifications',
+    'settings.sec_access': 'Users and access',
+    'access.account': 'My account',
+    'access.current': 'Current password',
+    'access.new': 'New password',
+    'access.change': 'Change password',
+    'access.password_help': 'At least 10 characters. Changing it closes your other sessions and revokes your agents and tokens.',
+    'access.password_saved': 'Password changed',
+    'access.agents': 'AI agents (MCP)',
+    'access.agents_help': 'An agent can query the data of the house without changing anything. Add this address to the agent and authorize it with your user, or use a token if it cannot sign in.',
+    'access.url': 'Address',
+    'access.no_url': 'PUBLIC_URL is missing in the .env file: only tokens can be used for now.',
+    'access.name': 'Name',
+    'access.type': 'Type',
+    'access.created': 'Created',
+    'access.last_used': 'Last used',
+    'access.expires': 'Expires',
+    'access.kind_oauth': 'Agent',
+    'access.kind_personal': 'Token',
+    'access.none': 'Nobody has access yet.',
+    'access.never': 'never',
+    'access.token': 'Token',
+    'access.token_name': 'Token name',
+    'access.create_token': 'Create token',
+    'access.days': '{n} days',
+    'access.no_expiry': 'No expiry',
+    'access.token_help': 'It is sent in the header Authorization: Bearer.',
+    'access.token_once': 'Copy the token now: it will not be shown again.',
+    'access.copy': 'Copy',
+    'access.copied': 'Copied',
+    'access.revoke': 'Revoke this access?',
+    'access.revoked': 'Access revoked',
+    'access.users': 'Users',
+    'access.users_help': 'An administrator can change everything. A read-only user only sees the data and manages their account.',
+    'access.username': 'Username',
+    'access.password': 'Password',
+    'access.role': 'Role',
+    'access.active': 'Active',
+    'access.last_login': 'Last sign-in',
+    'access.role_admin': 'Administrator',
+    'access.role_viewer': 'Read only',
+    'access.add_user': 'Create user',
+    'access.user_created': 'User created',
+    'access.user_saved': 'User saved',
+    'access.user_delete': 'Delete this user and all their access?',
+    'access.deactivate': 'Deactivate this user? Their sessions are closed and their access revoked.',
+    'access.reset': 'Change password',
+    'access.you': 'you',
+    'access.others': 'Access of other users',
+    'err.forbidden': 'Your user can only read',
+    'err.password_length': 'The password must have between 10 and 200 characters',
+    'err.username': 'The username must have 2 to 40 letters, numbers, dots or hyphens',
+    'err.username_taken': 'That username already exists',
+    'err.role': 'Invalid role',
+    'err.last_admin': 'At least one active administrator must remain',
+    'err.own_user': 'You cannot change or delete your own user',
+    'err.current_password': 'The current password is not correct',
+    'err.token_name': 'The token name is missing',
+    'err.too_many_tokens': 'You have reached the maximum of 20 tokens',
+    'err.too_many_attempts': 'Too many attempts. Try again later',
     'telegram.help': 'Create a bot with @BotFather, write it a message and paste its token here.',
     'telegram.enabled': 'Send notifications',
     'telegram.token': 'Bot token',
@@ -1917,6 +2095,65 @@ const I18N = {
     'err.live_seconds': 'Der Wert muss zwischen 3 und 300 Sekunden liegen', 'settings.live': 'Übersicht aktualisieren alle', 'settings.seconds': 'Sekunden', 'settings.live_help': 'Wie oft der Browser nach neuen Daten fragt. Ändert nicht, was gespeichert wird.',
     'err.interval': 'Das Intervall muss zwischen 1 und 1440 Minuten liegen', 'err.place': 'Ungültiger Standort',
     'settings.sec_notifications': 'Benachrichtigungen',
+    'settings.sec_access': 'Benutzer und Zugriff',
+    'access.account': 'Mein Konto',
+    'access.current': 'Aktuelles Passwort',
+    'access.new': 'Neues Passwort',
+    'access.change': 'Passwort ändern',
+    'access.password_help': 'Mindestens 10 Zeichen. Beim Ändern werden deine anderen Sitzungen beendet und deine Agenten und Tokens widerrufen.',
+    'access.password_saved': 'Passwort geändert',
+    'access.agents': 'KI-Agenten (MCP)',
+    'access.agents_help': 'Ein Agent kann die Daten des Hauses abfragen, ohne etwas zu ändern. Füge diese Adresse im Agenten hinzu und erlaube den Zugriff mit deinem Benutzer, oder verwende ein Token, wenn er sich nicht anmelden kann.',
+    'access.url': 'Adresse',
+    'access.no_url': 'PUBLIC_URL fehlt in der Datei .env: Vorerst sind nur Tokens möglich.',
+    'access.name': 'Name',
+    'access.type': 'Art',
+    'access.created': 'Erstellt',
+    'access.last_used': 'Zuletzt verwendet',
+    'access.expires': 'Läuft ab',
+    'access.kind_oauth': 'Agent',
+    'access.kind_personal': 'Token',
+    'access.none': 'Noch hat niemand Zugriff.',
+    'access.never': 'nie',
+    'access.token': 'Token',
+    'access.token_name': 'Name des Tokens',
+    'access.create_token': 'Token erstellen',
+    'access.days': '{n} Tage',
+    'access.no_expiry': 'Ohne Ablauf',
+    'access.token_help': 'Wird im Header Authorization: Bearer gesendet.',
+    'access.token_once': 'Kopiere das Token jetzt: Es wird nicht noch einmal angezeigt.',
+    'access.copy': 'Kopieren',
+    'access.copied': 'Kopiert',
+    'access.revoke': 'Diesen Zugriff widerrufen?',
+    'access.revoked': 'Zugriff widerrufen',
+    'access.users': 'Benutzer',
+    'access.users_help': 'Ein Administrator kann alles ändern. Ein Benutzer mit Lesezugriff sieht nur die Daten und verwaltet sein Konto.',
+    'access.username': 'Benutzername',
+    'access.password': 'Passwort',
+    'access.role': 'Rolle',
+    'access.active': 'Aktiv',
+    'access.last_login': 'Letzte Anmeldung',
+    'access.role_admin': 'Administrator',
+    'access.role_viewer': 'Nur Lesen',
+    'access.add_user': 'Benutzer anlegen',
+    'access.user_created': 'Benutzer angelegt',
+    'access.user_saved': 'Benutzer gespeichert',
+    'access.user_delete': 'Diesen Benutzer und alle seine Zugriffe löschen?',
+    'access.deactivate': 'Diesen Benutzer deaktivieren? Seine Sitzungen werden beendet und seine Zugriffe widerrufen.',
+    'access.reset': 'Passwort ändern',
+    'access.you': 'du',
+    'access.others': 'Zugriffe anderer Benutzer',
+    'err.forbidden': 'Dein Benutzer darf nur lesen',
+    'err.password_length': 'Das Passwort muss 10 bis 200 Zeichen haben',
+    'err.username': 'Der Benutzername muss 2 bis 40 Buchstaben, Ziffern, Punkte oder Bindestriche haben',
+    'err.username_taken': 'Diesen Benutzernamen gibt es schon',
+    'err.role': 'Ungültige Rolle',
+    'err.last_admin': 'Mindestens ein aktiver Administrator muss bleiben',
+    'err.own_user': 'Den eigenen Benutzer kannst du nicht ändern oder löschen',
+    'err.current_password': 'Das aktuelle Passwort ist falsch',
+    'err.token_name': 'Der Name des Tokens fehlt',
+    'err.too_many_tokens': 'Die Höchstzahl von 20 Tokens ist erreicht',
+    'err.too_many_attempts': 'Zu viele Versuche. Bitte später erneut versuchen',
     'telegram.help': 'Erstelle einen Bot mit @BotFather, schreib ihm eine Nachricht und füge hier sein Token ein.',
     'telegram.enabled': 'Benachrichtigungen senden',
     'telegram.token': 'Bot-Token',
@@ -2482,6 +2719,9 @@ $('#close-sidebar').addEventListener('click', () => sidebar().toggle());
 // The hash is "#tab" or, for Settings, "#settings/section"
 const hashParts = () => location.hash.slice(1).split('/');
 function currentTab() { const x = hashParts()[0]; return TABS.includes(x) ? x : 'panel'; }
+// Signed-in user, their agents and tokens, and the address of the MCP server (/api/account)
+let account = null;
+const isViewer = () => account?.user.role === 'viewer';
 // Settings sections and the spaces they belong to
 const SETTINGS_SECTIONS = {
   general: ['home', 'plants', 'power'],
@@ -2489,8 +2729,9 @@ const SETTINGS_SECTIONS = {
   plantsensors: ['plants'],
   notifications: ['home', 'plants'],
   tariff: ['power'], plugs: ['power'],
+  access: ['home', 'plants', 'power'],
 };
-function settingsSection() { const x = hashParts()[1]; return Object.hasOwn(SETTINGS_SECTIONS, x) ? x : 'general'; }
+function settingsSection() { if (isViewer()) return 'access'; const x = hashParts()[1]; return Object.hasOwn(SETTINGS_SECTIONS, x) ? x : 'general'; }
 // Three spaces share the page: home climate, plants and power. A Settings section shared by several spaces keeps the
 // one it was opened from.
 // The sidebar only shows the items of the current space. The first tab of each space is its dashboard.
@@ -2562,7 +2803,7 @@ function showTab() {
   if (tab === 'energy') showEnergy();
   if (tab === 'periods') showPeriods();
   if (tab === 'water') showWater();
-  if (tab === 'settings') { renderSettings(); loadTelegram(); }
+  if (tab === 'settings') { renderSettings(); loadAccess(); if (!isViewer()) loadTelegram(); }
   if (tab === 'climate') loadClimate();
   if (tab === 'panel') loadPanelChart().catch(err => toast(err.message));
 }
@@ -5763,6 +6004,7 @@ function renderSensorSettings() {
 }
 
 function renderSettings() {
+  renderAccess();
   renderTelegramToken();
   renderSensorSettings();
   loadHome().catch(err => toast(err.message));
@@ -6019,6 +6261,111 @@ $('#tg-token-delete').addEventListener('click', async () => {
 });
 
 // ======================================================================
+//  Users and access of AI agents
+// ======================================================================
+let usersData = null;   // /api/users, only for administrators
+const fmtEpoch = s => s ? fmtDateTime(isoLocal(new Date(s * 1000))) : t('access.never');
+const roleOptions = selected => ['viewer', 'admin'].map(r => `<option value="${r}"${r === selected ? ' selected' : ''}>${esc(t('access.role_' + r))}</option>`).join('');
+const accessRow = (a, withUser) => `<tr>${withUser ? `<td>${esc(a.username)}</td>` : ''}<td>${esc(a.name)}</td><td>${esc(t('access.kind_' + a.kind))}</td>
+  <td class="text-nowrap">${esc(fmtEpoch(a.created_at))}</td><td class="text-nowrap">${esc(fmtEpoch(a.last_used))}</td><td class="text-nowrap">${esc(fmtEpoch(a.expires_at))}</td>
+  <td class="text-end"><button type="button" class="btn btn-sm btn-ghost-danger" data-revoke="${esc(a.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button></td></tr>`;
+
+function renderAccess() {
+  const days = $('#ac-token-days').value || '90', role = $('#ac-user-role').value || 'viewer';
+  $('#ac-token-days').innerHTML = [30, 90, 365, 0].map(n => `<option value="${n}">${esc(n ? t('access.days', { n }) : t('access.no_expiry'))}</option>`).join('');
+  $('#ac-token-days').value = days;
+  $('#ac-user-role').innerHTML = roleOptions(role);
+  if (!account) return;
+  $('#ac-me').textContent = `${account.user.username} · ${t('access.role_' + account.user.role)}`;
+  $('#ac-url').innerHTML = account.mcp_url ? `${esc(t('access.url'))}: <code class="user-select-all">${esc(account.mcp_url)}</code>` : esc(t('access.no_url'));
+  $('#ac-own').innerHTML = account.access.map(a => accessRow(a)).join('') || `<tr><td colspan="6" class="text-body-secondary">${esc(t('access.none'))}</td></tr>`;
+  $('#ac-users-card').hidden = !usersData;
+  if (!usersData) return;
+  $('#ac-users').innerHTML = usersData.users.map(u => {
+    const own = u.id === account.user.id, off = own ? ' disabled' : '';
+    return `<tr data-user="${esc(u.id)}"><td>${esc(u.username)}${own ? ` <span class="text-body-secondary">(${esc(t('access.you'))})</span>` : ''}</td>
+      <td><select class="form-select form-select-sm w-auto" data-user-role aria-label="${esc(t('access.role'))}"${off}>${roleOptions(u.role)}</select></td>
+      <td><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" data-user-active aria-label="${esc(t('access.active'))}"${u.active ? ' checked' : ''}${off}></div></td>
+      <td class="text-nowrap">${esc(fmtEpoch(u.last_login))}</td>
+      <td class="text-end text-nowrap">${own ? '' : `<button type="button" class="btn btn-sm btn-ghost-secondary" data-user-password title="${esc(t('access.reset'))}" aria-label="${esc(t('access.reset'))}"><i class="cil-lock-locked"></i></button><button type="button" class="btn btn-sm btn-ghost-danger" data-user-delete title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>`}</td></tr>`;
+  }).join('');
+  const others = usersData.access.filter(a => a.username !== account.user.username);
+  $('#ac-others').hidden = !others.length;
+  $('#ac-others-rows').innerHTML = others.map(a => accessRow(a, true)).join('');
+}
+async function loadAccess() {
+  try {
+    account = await api('/api/account');
+    usersData = isViewer() ? null : await api('/api/users');
+    renderAccess();
+  } catch (err) { toast(err.message); }
+}
+// Runs a change and reloads the lists, also when it fails, so that the controls show what is stored
+async function accessAction(action, message) {
+  try { await action(); if (message) toast(t(message), 'success'); } catch (err) { toast(err.message); }
+  await loadAccess();
+}
+$('#ac-password-form').addEventListener('submit', e => {
+  e.preventDefault();
+  accessAction(async () => {
+    await api('/api/account/password', { method: 'PUT', body: { current: $('#ac-current').value, new: $('#ac-new').value } });
+    e.target.reset();
+  }, 'access.password_saved');
+});
+$('#ac-token-form').addEventListener('submit', e => {
+  e.preventDefault();
+  accessAction(async () => {
+    const created = await api('/api/account/tokens', { method: 'POST', body: { name: $('#ac-token-name').value, days: Number($('#ac-token-days').value) } });
+    $('#ac-token-name').value = '';
+    $('#ac-token-value').value = created.token;
+    $('#ac-token-new').hidden = false;
+  });
+});
+$('#ac-token-copy').addEventListener('click', async () => {
+  const field = $('#ac-token-value');
+  field.select();
+  // The clipboard API only exists over HTTPS
+  try { if (navigator.clipboard) await navigator.clipboard.writeText(field.value); else document.execCommand('copy'); toast(t('access.copied'), 'success'); } catch (err) { toast(err.message); }
+});
+const revokeFrom = (selector, url) => $(selector).addEventListener('click', async e => {
+  const b = e.target.closest('[data-revoke]');
+  if (!b || !await confirm(t('access.revoke'), { danger: true })) return;
+  accessAction(() => api(url + b.dataset.revoke, { method: 'DELETE' }), 'access.revoked');
+});
+revokeFrom('#ac-own', '/api/account/access/');
+revokeFrom('#ac-others-rows', '/api/users/access/');
+$('#ac-user-form').addEventListener('submit', e => {
+  e.preventDefault();
+  accessAction(async () => {
+    await api('/api/users', { method: 'POST', body: { username: $('#ac-username').value, password: $('#ac-user-password').value, role: $('#ac-user-role').value } });
+    $('#ac-username').value = $('#ac-user-password').value = '';
+  }, 'access.user_created');
+});
+$('#ac-users').addEventListener('change', async e => {
+  const id = e.target.closest('tr').dataset.user, save = body => accessAction(() => api('/api/users/' + id, { method: 'PUT', body }), 'access.user_saved');
+  if (e.target.matches('[data-user-role]')) save({ role: e.target.value });
+  if (e.target.matches('[data-user-active]')) {
+    if (!e.target.checked && !await confirm(t('access.deactivate'))) return renderAccess();
+    save({ active: e.target.checked });
+  }
+});
+$('#ac-users').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = e.target.closest('tr').dataset.user, password = e.target.querySelector('input').value;
+  accessAction(() => api('/api/users/' + id, { method: 'PUT', body: { password } }), 'access.password_saved');
+});
+$('#ac-users').addEventListener('click', async e => {
+  const row = e.target.closest('tr');
+  if (e.target.closest('[data-user-password]')) {
+    row.lastElementChild.innerHTML = `<form class="input-group input-group-sm"><input type="password" class="form-control" minlength="10" maxlength="200" autocomplete="new-password" required aria-label="${esc(t('access.new'))}" placeholder="${esc(t('access.new'))}"><button class="btn btn-primary">${esc(t('save'))}</button></form>`;
+    row.querySelector('input[type=password]').focus();
+  } else if (e.target.closest('[data-user-delete]')) {
+    if (await confirm(t('access.user_delete'), { detail: row.cells[0].textContent, danger: true }))
+      accessAction(() => api('/api/users/' + row.dataset.user, { method: 'DELETE' }));
+  }
+});
+
+// ======================================================================
 //  Startup
 // ======================================================================
 async function refresh() {
@@ -6050,7 +6397,10 @@ async function refresh() {
   $('#pw-since').value = dateInput(new Date(Date.now() - 6 * DAY));
   $('#en-until').value = dateInput(new Date());
   $('#en-since').value = `${new Date().getFullYear()}-01-01`;
-  try { await loadState(); } catch (err) { toast(err.message); }
+  try {
+    [account] = await Promise.all([api('/api/account'), loadState()]);
+    document.body.classList.toggle('viewer', isViewer());
+  } catch (err) { toast(err.message); }
   if (!location.hash && readSpace() !== 'home') history.replaceState(null, '', '#' + SPACES[readSpace()].tabs[0]);   // reopen where it was left
   showTab();
   scheduleLive();

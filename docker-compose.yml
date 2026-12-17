@@ -63,4 +63,22 @@ services:
       - ./panel:/app:ro
     environment:
       - TZ=Europe/Berlin
-      - PANEL_PASSWORD=${PANEL_PASSWORD:?Missing PANEL_PASSWORD in .env}
+      - PANEL_PASSWORD=${PANEL_PASSWORD:-}   # only used to create the first user, 'admin'
+      - PUBLIC_URL=${PUBLIC_URL:-}
+      - MCP_INTERNAL_KEY=${MCP_INTERNAL_KEY:-}
+
+  # MCP server: lets AI agents query the data. It has no access to data/, only to the read-only API of the panel.
+  # Port 8083 is only open on this machine: cloudflared publishes it over HTTPS as <PUBLIC_URL>/mcp.
+  mcp:
+    build: ./mcp_server
+    container_name: hausklima-mcp
+    restart: unless-stopped
+    depends_on:
+      - panel
+    ports:
+      - "127.0.0.1:8083:8000"
+    environment:
+      - TZ=Europe/Berlin
+      - PANEL_URL=http://panel:8000
+      - PUBLIC_URL=${PUBLIC_URL:-}
+      - MCP_INTERNAL_KEY=${MCP_INTERNAL_KEY:?Missing MCP_INTERNAL_KEY in .env}
