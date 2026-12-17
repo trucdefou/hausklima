@@ -612,6 +612,15 @@ CREATE TABLE IF NOT EXISTS plants (
     sensor_since TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS plants_by_sensor ON plants (sensor) WHERE sensor != '';
+-- Which plant had each Mi Flora and when: a plant_readings row belongs to the plant whose assignment covers its
+-- timestamp (since <= timestamp < until).
+CREATE TABLE IF NOT EXISTS plant_assignments (
+    sensor  TEXT NOT NULL,   -- plant_readings.sensor
+    since   TEXT NOT NULL,   -- '' = from the beginning
+    until   TEXT,            -- not included; NULL = the plant still has the sensor
+    plant   TEXT NOT NULL,   -- plants.id
+    PRIMARY KEY (sensor, since)
+) WITHOUT ROWID;
 
 -- Smart plugs: mean and peak power (W) since the previous row, voltage (V), current (A) and the plug's daily counter (kWh)
 CREATE TABLE IF NOT EXISTS power_readings (
@@ -818,6 +827,9 @@ def init_db():
         for table, column, kind in ADDED_COLUMNS:
             if column not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+        # Plants that got their sensor before plant_assignments existed
+        conn.execute("INSERT OR IGNORE INTO plant_assignments (sensor, since, plant) "
+                     "SELECT sensor, sensor_since, id FROM plants WHERE sensor != ''")
     migrate_csv()
 
 
@@ -1214,12 +1226,17 @@ def read_plant_entities():
 
 
 def plant_names_by_sensor():
-    """(sensor, timestamp) -> name of the plant it measured; a reading without a current plant gets a generic name."""
-    plants = {p["sensor"]: p for p in read_plant_entities() if p["sensor"]}
+    """(sensor, timestamp) -> name of the plant it measured then; a reading of no plant gets a generic name."""
+    assignments = {}
+    with connection() as conn:
+        for a in conn.execute("SELECT a.*, p.name FROM plant_assignments a JOIN plants p ON p.id = a.plant"):
+            assignments.setdefault(a["sensor"], []).append((a["since"], a["until"], a["name"]))
 
     def name(sensor, timestamp):
-        p = plants.get(sensor)
-        return p["name"] if p and timestamp >= p["sensor_since"] else f"Mi Flora {sensor[-4:]}"
+        for since, until, plant in assignments.get(sensor, ()):
+            if since <= timestamp and (until is None or timestamp < until):
+                return plant
+        return f"Mi Flora {sensor[-4:]}"
     return name
 
 
@@ -1280,26 +1297,34 @@ def current_plants(entities, species, air):
     return out
 
 
-def read_plants(since, until, sensors, own_only=False):
-    """Stored plant readings. own_only leaves out the ones from before the current plant had the sensor."""
+def plant_filters():
+    since, until, _ = temperature_filters()
+    return since, until, {p for p in request.args.get("plants", "").split(",") if p}
+
+
+def read_plants(since, until, plants, own_only=False):
+    """Stored plant readings. 'plant' is the id of the plant that had the sensor then, or the sensor itself if none
+    had it; 'plants' filters by it. own_only leaves out the readings of no plant from before the sensor was assigned."""
     cond, params = [], []
     if own_only:
-        cond.append("NOT EXISTS (SELECT 1 FROM plants p WHERE p.sensor = plant_readings.sensor "
-                    "AND plant_readings.timestamp < p.sensor_since)")
+        cond.append("(a.plant IS NOT NULL OR NOT EXISTS (SELECT 1 FROM plant_assignments later "
+                    "WHERE later.sensor = r.sensor AND r.timestamp < later.since))")
     if since:
         cond.append("timestamp >= ?")
         params.append(since)
     if until:
         cond.append("timestamp <= ?")
         params.append(until)
-    if sensors:
-        cond.append(f"sensor IN ({', '.join('?' * len(sensors))})")
-        params.extend(sorted(sensors))
-    sql = f"SELECT {', '.join(PLANT_COLS)} FROM plant_readings"
+    if plants:
+        cond.append(f"COALESCE(a.plant, r.sensor) IN ({', '.join('?' * len(plants))})")
+        params.extend(sorted(plants))
+    sql = (f"SELECT {', '.join('r.' + c for c in PLANT_COLS)}, COALESCE(a.plant, r.sensor) AS plant FROM plant_readings r "
+           "LEFT JOIN plant_assignments a ON a.sensor = r.sensor AND r.timestamp >= a.since "
+           "AND (a.until IS NULL OR r.timestamp < a.until)")
     if cond:
         sql += " WHERE " + " AND ".join(cond)
     with connection() as conn:
-        return [dict(r) for r in conn.execute(sql + " ORDER BY timestamp, sensor", params)]
+        return [dict(r) for r in conn.execute(sql + " ORDER BY r.timestamp, r.sensor", params)]
 
 
 def plant_ranges(conf):
@@ -1356,6 +1381,15 @@ def plant_entity_data(data, id_):
         sensor_since = now() if sensor else ""
     return {"id": id_, "name": name, "species": species, "sensor": sensor, "location": location,
             "sensor_since": sensor_since}
+
+
+def save_assignment(conn, row):
+    """Records which plant has the sensor from now on. The plant keeps the readings of the sensor it had before."""
+    conn.execute("UPDATE plant_assignments SET until = ? WHERE plant = ? AND until IS NULL AND sensor != ?",
+                 (now(), row["id"], row["sensor"]))
+    if row["sensor"]:
+        conn.execute("INSERT INTO plant_assignments (sensor, since, plant) VALUES (:sensor, :sensor_since, :id) "
+                     "ON CONFLICT (sensor, since) DO UPDATE SET plant = excluded.plant, until = NULL", row)
 
 
 def forget_previous_values(row):
@@ -1616,6 +1650,7 @@ CSV_FILES = {
     "plants": {"es": "plantas", "en": "plants", "de": "pflanzen"},
     "plant_species": {"es": "especies_plantas", "en": "plant_species", "de": "pflanzenarten"},
     "plant_list": {"es": "lista_plantas", "en": "plant_list", "de": "pflanzenliste"},
+    "plant_assignments": {"es": "asignaciones_sensores_plantas", "en": "plant_assignments", "de": "pflanzensensor_zuordnungen"},
     "power": {"es": "electricidad", "en": "electricity", "de": "strom"},
     "tariffs": {"es": "tarifas_electricas", "en": "electricity_tariffs", "de": "stromtarife"},
     "all": {"es": "hausklima_todos_los_datos", "en": "hausklima_all_data", "de": "hausklima_alle_daten"},
@@ -2277,14 +2312,15 @@ def api_temperatures_csv():
 
 @app.get("/api/plant_readings")
 def api_plant_readings():
-    rows = [[f[c] for c in PLANT_COLS] for f in read_plants(*temperature_filters(), own_only=True)]
-    return jsonify(columns=PLANT_COLS, rows=rows)
+    columns = PLANT_COLS + ["plant"]
+    rows = [[f[c] for c in columns] for f in read_plants(*plant_filters(), own_only=True)]
+    return jsonify(columns=columns, rows=rows)
 
 
 @app.get("/api/plant_readings.csv")
 def api_plant_readings_csv():
     name = plant_names_by_sensor()
-    rows = [{**f, "plant": name(f["sensor"], f["timestamp"])} for f in read_plants(*temperature_filters())]
+    rows = [{**f, "plant": name(f["sensor"], f["timestamp"])} for f in read_plants(*plant_filters())]
     return csv_response("plants", ["timestamp", "plant"] + PLANT_COLS[1:], rows, requested_lang())
 
 
@@ -2433,6 +2469,7 @@ def api_create_plant():
     with connection() as conn:
         conn.execute(f"INSERT INTO plants ({', '.join(PLANT_ENTITY_COLS)}) "
                      f"VALUES ({', '.join(':' + c for c in PLANT_ENTITY_COLS)})", row)
+        save_assignment(conn, row)
     forget_previous_values(row)
     mark_changed()
     return jsonify(row), 201
@@ -2445,6 +2482,7 @@ def api_edit_plant(id_):
         if not conn.execute("UPDATE plants SET name = :name, species = :species, sensor = :sensor, "
                             "location = :location, sensor_since = :sensor_since WHERE id = :id", row).rowcount:
             abort(404, "err.not_found")
+        save_assignment(conn, row)
     forget_previous_values(row)
     mark_changed()
     return jsonify(row)
@@ -2456,6 +2494,7 @@ def api_delete_plant(id_):
     with connection() as conn:
         if not conn.execute("DELETE FROM plants WHERE id = ?", (id_,)).rowcount:
             abort(404, "err.not_found")
+        conn.execute("DELETE FROM plant_assignments WHERE plant = ?", (id_,))
     mark_changed()
     return jsonify(ok=True)
 
@@ -2987,10 +3026,12 @@ def api_export_zip():
               ("meters", "meters"), ("meter_readings", "meter_readings"),
               ("periods", "periods"), ("period_closings", "period_closings"), ("sensor_outages", "sensor_outages"),
               ("period_bills", "period_bills"), ("plants", "plant_readings"), ("plant_species", "plant_species"), ("plant_list", "plants"),
+              ("plant_assignments", "plant_assignments"),
               ("power", "power_readings"), ("tariffs", "tariffs")]
     order = {"readings": "timestamp, sensor", "windows": "start_at", "thermostats": "sensor, timestamp",
              "meter_readings": "meter, timestamp", "periods": "start_at", "sensor_outages": "since",
              "plant_readings": "timestamp, sensor", "plant_species": "name COLLATE NOCASE", "plants": "name COLLATE NOCASE",
+             "plant_assignments": "sensor, since",
              "power_readings": "timestamp, plug", "tariffs": "valid_from"}
     output = io.BytesIO()
     plugs = plug_names(lang)
@@ -3008,7 +3049,7 @@ def api_export_zip():
                 for f in rows:
                     f["plug_name"] = plugs.get(f["plug"], f["plug"])
                 columns.insert(columns.index("plug"), "plug_name")
-            elif "sensor" in columns and table != "plants":   # a plant's sensor is a Mi Flora, not a room
+            elif "sensor" in columns and table not in ("plants", "plant_assignments"):   # a plant's sensor is a Mi Flora, not a room
                 for f in rows:
                     f["room"] = plugs.get(f["sensor"]) or name_of(f["sensor"], cfg, lang) if f["sensor"] else ""
                 columns.insert(columns.index("sensor"), "room")

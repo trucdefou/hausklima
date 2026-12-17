@@ -159,7 +159,7 @@ The Xiaomi Mi Flora / Flower Care sensor (HHCCJCY01, sold "for the Mijia app") u
    ```
 
    A Mi Flora shows up with `"model_id":"HHCCJCY01HHCC"` and the fields `moi` (soil moisture %), `lux`, `fer` (conductivity µS/cm) and `tempc`.
-4. In the dashboard, switch to **Plants** with the selector next to the title in the sidebar (the home space only shows the rooms). Press **Create plant** on the sensor card (or **New plant**), give it a name, the room where it stands (or outdoors) and its species from the **Encyclopedia**, which comes with common houseplants preloaded; duplicate one there to adjust its ranges. A plant without a species uses generic ranges.
+4. In the dashboard, switch to **Plants** with the selector next to the title in the sidebar (the home space only shows the rooms). Press **Create plant** on the sensor card (or **New plant**), give it a name, the room where it stands (or outdoors) and its species from the **Encyclopedia**, which comes with common houseplants preloaded; duplicate one there to adjust its ranges. A plant without a species uses generic ranges. A sensor can move to another plant: each one keeps its own history.
 
 If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` in `docker-compose.yml` to see what it receives. Battery level is not included in the passive advertisements, so it usually shows as empty.
 

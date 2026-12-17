@@ -82,6 +82,20 @@ def test_history(mcp, token):
     assert use(mcp, token, "get_climate_history", since="yesterday")[0]
 
 
+def test_plant_history_after_moving_the_sensor(mcp, token):
+    with panel.connection() as conn:
+        conn.executemany("INSERT INTO plants (id, name, sensor, sensor_since) VALUES (?, ?, ?, ?)",
+                         [("plant_a", "Ivy", "", ""), ("plant_b", "Fern", "001122334455", "2026-01-02T00:00:00")])
+        conn.executemany("INSERT INTO plant_assignments (sensor, since, until, plant) VALUES ('001122334455', ?, ?, ?)",
+                         [("", "2026-01-02T00:00:00", "plant_a"), ("2026-01-02T00:00:00", None, "plant_b")])
+        conn.executemany("INSERT INTO plant_readings (timestamp, sensor, moisture) VALUES (?, '001122334455', ?)",
+                         [("2026-01-01T12:00:00", 10), ("2026-01-02T12:00:00", 20)])
+    for plants, expected in ((None, [["Ivy", 10], ["Fern", 20]]), (["Ivy"], [["Ivy", 10]]), (["Fern"], [["Fern", 20]])):
+        error, text = use(mcp, token, "get_plant_history", since="2026-01-01", until="2026-01-03", resolution="raw", plants=plants)
+        assert not error, text
+        assert [r[1:3] for r in json.loads(text)["rows"]] == expected
+
+
 def test_sql_is_read_only(mcp, token):
     error, text = use(mcp, token, "run_sql", query="SELECT COUNT(*) AS n FROM readings WHERE sensor = 'outdoor'")
     assert not error and json.loads(text)["rows"][0][0] >= 2

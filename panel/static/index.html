@@ -355,7 +355,7 @@
             <div class="row g-3 align-items-end">
               <div class="col-6 col-md-3"><label class="form-label" for="pl-since" data-i18n="since"></label><input type="date" class="form-control" id="pl-since"></div>
               <div class="col-6 col-md-3"><label class="form-label" for="pl-until" data-i18n="until"></label><input type="date" class="form-control" id="pl-until"></div>
-              <div class="col-12 col-md-3"><label class="form-label" for="pl-sensor" data-i18n="plant.plant"></label><select class="form-select" id="pl-sensor"></select></div>
+              <div class="col-12 col-md-3"><label class="form-label" for="pl-plant" data-i18n="plant.plant"></label><select class="form-select" id="pl-plant"></select></div>
               <div class="col-12 col-md-3 d-flex gap-2">
                 <button class="btn btn-primary" id="pl-apply" data-i18n="filter"></button>
                 <a class="btn btn-outline-secondary" id="pl-download"><i class="cil-cloud-download me-1"></i>CSV</a>
@@ -1335,7 +1335,7 @@ const I18N = {
     'plant.species_help': 'Los rangos ideales y los avisos salen de la especie. Sin especie se usan rangos genéricos.',
     'plant.sensor': 'Sensor',
     'plant.no_sensor': '— Sin sensor —',
-    'plant.sensor_help': 'Solo aparecen los sensores libres. Las lecturas quedan guardadas por sensor.',
+    'plant.sensor_help': 'Solo aparecen los sensores libres. Si cambias el sensor, cada planta conserva su historial.',
     'plant.created': 'Planta creada',
     'plant.updated': 'Planta actualizada',
     'plant.confirm_delete': '¿Borrar la planta {n}? Las lecturas de su sensor se conservan.',
@@ -1671,7 +1671,7 @@ const I18N = {
     'plant.species_help': 'The ideal ranges and the warnings come from the species. Without one, generic ranges are used.',
     'plant.sensor': 'Sensor',
     'plant.no_sensor': '— No sensor —',
-    'plant.sensor_help': 'Only free sensors are listed. Readings are stored per sensor.',
+    'plant.sensor_help': 'Only free sensors are listed. If you change the sensor, each plant keeps its history.',
     'plant.created': 'Plant created',
     'plant.updated': 'Plant updated',
     'plant.confirm_delete': 'Delete the plant {n}? The readings of its sensor are kept.',
@@ -2007,7 +2007,7 @@ const I18N = {
     'plant.species_help': 'Idealbereiche und Hinweise kommen von der Art. Ohne Art gelten allgemeine Bereiche.',
     'plant.sensor': 'Sensor',
     'plant.no_sensor': '— Kein Sensor —',
-    'plant.sensor_help': 'Nur freie Sensoren werden angezeigt. Die Messwerte werden pro Sensor gespeichert.',
+    'plant.sensor_help': 'Nur freie Sensoren werden angezeigt. Beim Wechsel des Sensors behält jede Pflanze ihren Verlauf.',
     'plant.created': 'Pflanze angelegt',
     'plant.updated': 'Pflanze aktualisiert',
     'plant.confirm_delete': 'Pflanze {n} löschen? Die Messwerte ihres Sensors bleiben erhalten.',
@@ -2820,7 +2820,7 @@ async function loadState(silent = false) {
   const signature = state.sensors.map(s => s.open_window?.id || '').join(',');
   if (signatureWindows !== null && signature !== signatureWindows && currentTab() === 'panel') loadPanelChart().catch(() => {});
   state.plants ||= [];
-  (state.plant_sensors ||= []).forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
+  [...state.plants.map(p => p.id).filter(Boolean).sort(), ...(state.plant_sensors ||= [])].forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
   (state.plugs ||= []).map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
   signatureWindows = signature;
   renderCards();
@@ -5234,7 +5234,8 @@ async function loadClimate() {
 //  Plants (Mi Flora over Bluetooth, via Theengs Gateway)
 // ======================================================================
 // state.plants holds one entry per plant (id, name, species, sensor, ref and the live values of its sensor),
-// followed by the sensors heard now that no plant uses (id ''). Charts and colours go by sensor.
+// followed by the sensors heard now that no plant uses (id ''). Charts and colours go by plant
+// id, or by sensor for the readings of no plant, so a plant keeps its history when its sensor moves to another one.
 const PLANT_METRICS = {
   moisture: { unit: '%', dec: 0, icon: 'cil-drop', low: 'plant.water', high: 'plant.too_wet' },
   light: { unit: 'lux', dec: 0, icon: 'cil-sun' },   // instantaneous: low at night, so it raises no warning
@@ -5249,11 +5250,12 @@ const AIR_METRICS = {
 };
 const SPECIES_METRICS = { ...PLANT_METRICS, ...AIR_METRICS };
 const PLANT_STALE_MS = 2 * 3600e3;   // same as VALID_READING_MINUTES in the backend
-const colorPlant = {};   // sensor -> colour
+const colorPlant = {};   // plant id, or sensor without a plant -> colour
 let plantData = null;
-const plantBySensor = sensor => state.plants.find(p => p.sensor === sensor);
-const plantName = sensor => plantBySensor(sensor)?.name || `Mi Flora ${sensor.slice(-4)}`;
-const plantPoint = sensor => `<span class="point" style="background:${colorPlant[sensor] || '#999'}"></span>`;
+const plantKey = p => p.id || p.sensor;
+const plantByKey = key => state.plants.find(p => plantKey(p) === key);
+const plantName = key => plantByKey(key)?.name || `Mi Flora ${key.slice(-4)}`;
+const plantPoint = key => `<span class="point" style="background:${colorPlant[key] || '#999'}"></span>`;
 const plantStale = p => !p.last_reading || Date.now() - new Date(p.last_reading) > PLANT_STALE_MS;
 const fmtPlantRange = (m, r) => `${num(r.min, SPECIES_METRICS[m].dec)}–${num(r.max, SPECIES_METRICS[m].dec)} ${SPECIES_METRICS[m].unit}`;
 // Tooltip HTML with every ideal range of a plant or species (each line escaped)
@@ -5299,7 +5301,7 @@ function plantCls(p, m) {
 }
 
 function plantCard(p) {
-  const color = colorPlant[p.sensor] || '#999';
+  const color = colorPlant[plantKey(p)] || '#999';
   // A sensor that no plant uses: a small card that invites to create the plant
   if (!p.id) return `<div class="col"><div class="card h-100" style="border-top:3px dashed ${color}">
     <div class="card-body d-flex flex-column">
@@ -5373,16 +5375,18 @@ function renderPlantCards() {
   disposeTips($('#pl-cards'));
   $('#pl-cards').innerHTML = state.plants.map(plantCard).join('');
   $('#pl-empty').hidden = state.plants.length > 0;
-  // Chart filter: one option per sensor, named after its plant
-  const sel = $('#pl-sensor'), current = sel.value;
-  const sensors = (state.plant_sensors || []).slice().sort((a, b) => plantName(a).localeCompare(plantName(b), lang));
-  sel.innerHTML = `<option value="">${t('all')}</option>` + sensors.map(s => `<option value="${esc(s)}">${esc(plantName(s))}</option>`).join('');
-  sel.value = sensors.includes(current) ? current : '';
+  // Chart filter: every plant, even without a sensor now, and the sensors that no plant uses
+  const sel = $('#pl-plant'), current = sel.value;
+  const taken = new Set(state.plants.filter(p => p.id).map(p => p.sensor));
+  const keys = [...state.plants.map(p => p.id).filter(Boolean), ...(state.plant_sensors || []).filter(s => !taken.has(s))]
+    .sort((a, b) => plantName(a).localeCompare(plantName(b), lang));
+  sel.innerHTML = `<option value="">${t('all')}</option>` + keys.map(k => `<option value="${esc(k)}">${esc(plantName(k))}</option>`).join('');
+  sel.value = keys.includes(current) ? current : '';
 }
 
 async function loadPlants() {
   const p = paramsRange('#pl-since', '#pl-until');
-  if ($('#pl-sensor').value) p.set('sensors', $('#pl-sensor').value);
+  if ($('#pl-plant').value) p.set('plants', $('#pl-plant').value);
   $('#pl-download').href = '/api/plant_readings.csv?' + p + '&lang=' + lang;
   try { plantData = await api('/api/plant_readings?' + p); } catch (err) { return toast(err.message); }
   plantData.range = inputRange('#pl-since', '#pl-until', 7);
@@ -5390,7 +5394,7 @@ async function loadPlants() {
 }
 $('#pl-apply').addEventListener('click', loadPlants);
 
-// One chart per measurement, one line per sensor. The ideal band only makes sense with a single plant.
+// One chart per measurement, one line per plant. The ideal band only makes sense with a single plant.
 function drawPlants() {
   const { columns, rows, range } = plantData;
   const col = Object.fromEntries(columns.map((c, i) => [c, i]));
@@ -5398,14 +5402,14 @@ function drawPlants() {
   for (const [m, met] of Object.entries(PLANT_METRICS)) {
     const series = {};
     for (const r of rows) {
-      if (r[col[m]] != null) (series[r[col.sensor]] ??= []).push({ x: new Date(r[col.timestamp]).getTime(), y: r[col[m]] });
+      if (r[col[m]] != null) (series[r[col.plant]] ??= []).push({ x: new Date(r[col.timestamp]).getTime(), y: r[col[m]] });
     }
     const ids = Object.keys(series);
     const datasets = ids.map(id => ({
       label: plantName(id), borderColor: colorPlant[id] || '#999', backgroundColor: colorPlant[id] || '#999', data: series[id],
       borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.2,
     }));
-    const ref = ids.length === 1 && met.low ? plantBySensor(ids[0])?.ref?.[m] : null;
+    const ref = ids.length === 1 && met.low ? plantByKey(ids[0])?.ref?.[m] : null;
     const fmt = v => `${num(v, Number.isInteger(v) ? 0 : 1)} ${met.unit}`;
     renderChart('chart-plant-' + m, 'line', { datasets }, {
       parsing: false, normalized: true,
@@ -5649,7 +5653,7 @@ function renderEncyclopedia() {
           `<li><i class="${met.icon} me-1"></i>${t('plant.' + m)}: ${esc(fmtPlantRange(m, f[m]))}</li>`).join('')}</ul>
         ${loc(f.notes) ? `<div class="small fw-semibold mt-3 mb-1">${t('species.notes')}</div><p class="small mb-0" style="white-space:pre-line">${esc(loc(f.notes))}</p>` : ''}
         <div class="small fw-semibold mt-3 mb-1">${t('species.plants')}</div>
-        <div class="d-flex flex-wrap gap-1 small">${plants.length ? plants.map(p => `<span class="badge text-bg-light border">${plantPoint(p.sensor)} ${esc(p.name)}</span>`).join('')
+        <div class="d-flex flex-wrap gap-1 small">${plants.length ? plants.map(p => `<span class="badge text-bg-light border">${plantPoint(p.id)} ${esc(p.name)}</span>`).join('')
           : `<span class="text-body-secondary">${t('species.no_plants')}</span>`}</div>
         <div class="mt-auto pt-3 d-flex gap-2">
           ${f.builtin ? `<button class="btn btn-sm btn-outline-primary" data-copy-species="${esc(f.id)}"><i class="cil-copy me-1"></i>${t('species.duplicate')}</button>`
@@ -5741,7 +5745,7 @@ function renderPlantSettings() {
     <thead><tr><th>${t('plant.sensor')}</th><th>${t('plant.plant')}</th><th>${t('plant.rssi')}</th><th>${t('plant.last_col')}</th></tr></thead><tbody>
     ${sensors.map(s => {
       const live = state.plants.find(p => p.sensor === s), plant = live?.id ? live : null;
-      return `<tr><td class="text-nowrap">${plantPoint(s)} ${esc(s)}</td>
+      return `<tr><td class="text-nowrap">${plantPoint(plant?.id || s)} ${esc(s)}</td>
         <td>${plant ? esc(plant.name) : `<span class="text-body-secondary">${t('plant.unassigned_sensor')}</span>`}</td>
         <td>${live?.rssi != null ? `${whole(live.rssi)} dBm` : '–'}</td>
         <td>${live?.last_reading ? esc(agoText(live.last_reading)) : '–'}</td></tr>`;

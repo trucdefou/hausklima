@@ -150,15 +150,17 @@ def get_plants(include_encyclopedia: Annotated[bool, Field(description="Also eve
 
 @tool
 def get_plant_history(since: Since = "", until: Until = "",
-                      plants: Annotated[list[str] | None, Field(description="Plant names or sensor ids. Empty = all")] = None,
+                      plants: Annotated[list[str] | None, Field(description="Plant names or ids. Empty = all")] = None,
                       resolution: Resolution = "day") -> dict:
-    """Stored soil moisture (%), light (lux), conductivity (µS/cm, fertility) and soil temperature (°C) of the plants. By
-    default, the last 30 days."""
+    """Stored soil moisture (%), light (lux), conductivity (µS/cm, fertility) and soil temperature (°C) of the plants. Each
+    reading belongs to the plant that had the sensor then. By default, the last 30 days."""
     since, until = time_range(since, until, 30)
-    names = {p["sensor"]: p["name"] for p in call("/api/state")["plants"] if p["sensor"]}
-    data = call("/api/plant_readings", filters(since, until, resolve(plants, names, "plant")))
+    state = call("/api/state")
+    names = {s: f"Mi Flora {s[-4:]}" for s in state["plant_sensors"]}   # readings of no plant
+    names.update({p["id"]: p["name"] for p in state["plants"] if p["id"]})
+    data = call("/api/plant_readings", {"since": since, "until": until, "plants": ",".join(resolve(plants, names, "plant"))})
     measures = ["moisture", "light", "conductivity", "temperature"]
-    return {"since": since, "until": until, **summarize(data, "sensor", names, measures, resolution)}
+    return {"since": since, "until": until, **summarize(data, "plant", names, measures, resolution)}
 
 
 @tool
