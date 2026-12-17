@@ -37,6 +37,7 @@
   .nav-icon[class*="cil-"] { font-size: 1.15rem; }
   .temp-large { font-size: 2.1rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.1; }
   .point { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .dropdown-item.active .point { box-shadow: 0 0 0 1.5px #fff; }
   .card-room { border-top-width: 3px; }
   .card-room.open { box-shadow: 0 0 0 2px var(--cui-warning); }
   .chart { position: relative; height: 320px; }
@@ -200,6 +201,11 @@
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="light"><i class="cil-sun"></i> <span data-i18n="theme.light"></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="dark"><i class="cil-moon"></i> <span data-i18n="theme.dark"></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="auto"><i class="cil-contrast"></i> <span data-i18n="theme.auto"></span></button></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><h6 class="dropdown-header" data-i18n="palette.title"></h6></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="classic"><span data-i18n="palette.classic"></span><span class="text-nowrap" data-swatches></span></button></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="balanced"><span data-i18n="palette.balanced"></span><span class="text-nowrap" data-swatches></span></button></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="vivid"><span data-i18n="palette.vivid"></span><span class="text-nowrap" data-swatches></span></button></li>
           </ul>
         </li>
       </ul>
@@ -1380,6 +1386,7 @@ const I18N = {
     'nav.system': 'Sistema', 'nav.settings': 'Ajustes', 'settings.sec_general': 'General', 'settings.sec_sensors': 'Sensores', 'settings.sec_home': 'Vivienda y facturas', 'settings.sec_references': 'Tablas de referencia', 'nav.exit': 'Salir',
     'menu': 'Menú', 'close': 'Cerrar', 'lang': 'Idioma',
     'theme.title': 'Tema', 'theme.light': 'Claro', 'theme.dark': 'Oscuro', 'theme.auto': 'Automático',
+    'palette.title': 'Colores de las gráficas', 'palette.classic': 'Clásica', 'palette.balanced': 'Equilibrada', 'palette.vivid': 'Viva',
     'panel.log_past': 'Registrar apertura pasada', 'panel.last24': 'Hoy (00:00 – 24:00)', 'panel.consumption24': 'Consumo acumulado de hoy (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (día anterior)', 'panel.consumption24_empty': 'Todavía no hay suficientes lecturas de los medidores hoy.', 'panel.consumption24_help': 'Parte de 0 a las 00:00 y se va dibujando a lo largo del día. Los puntos son lecturas cargadas a mano; entre punto y punto la línea es una estimación. La línea punteada es el día anterior completo, a la misma hora.',
     'panel.bands': 'Líneas verticales = apertura y cierre de ventana; la zona sombreada es el tiempo abierta.',
     'filters': 'Filtros', 'since': 'Desde', 'until': 'Hasta', 'filter': 'Filtrar', 'search': 'Buscar',
@@ -1716,6 +1723,7 @@ const I18N = {
     'nav.system': 'System', 'nav.settings': 'Settings', 'settings.sec_general': 'General', 'settings.sec_sensors': 'Sensors', 'settings.sec_home': 'Home and bills', 'settings.sec_references': 'Reference tables', 'nav.exit': 'Log out',
     'menu': 'Menu', 'close': 'Close', 'lang': 'Language',
     'theme.title': 'Theme', 'theme.light': 'Light', 'theme.dark': 'Dark', 'theme.auto': 'Automatic',
+    'palette.title': 'Chart colours', 'palette.classic': 'Classic', 'palette.balanced': 'Balanced', 'palette.vivid': 'Vivid',
     'panel.log_past': 'Log a past opening', 'panel.last24': 'Today (00:00 – 24:00)', 'panel.consumption24': 'Accumulated consumption today (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (previous day)', 'panel.consumption24_empty': 'There are not enough meter readings today yet.', 'panel.consumption24_help': 'Starts at 0 at 00:00 and is drawn as the day goes on. Dots are manually entered readings; the line between them is an estimate. The dashed line is the whole previous day, at the same time.',
     'panel.bands': 'Vertical lines = window opened and closed; the shaded area is the time it was open.',
     'filters': 'Filters', 'since': 'From', 'until': 'To', 'filter': 'Apply', 'search': 'Search',
@@ -2052,6 +2060,7 @@ const I18N = {
     'nav.system': 'System', 'nav.settings': 'Einstellungen', 'settings.sec_general': 'Allgemein', 'settings.sec_sensors': 'Sensoren', 'settings.sec_home': 'Wohnung und Abrechnungen', 'settings.sec_references': 'Vergleichstabellen', 'nav.exit': 'Abmelden',
     'menu': 'Menü', 'close': 'Schließen', 'lang': 'Sprache',
     'theme.title': 'Design', 'theme.light': 'Hell', 'theme.dark': 'Dunkel', 'theme.auto': 'Automatisch',
+    'palette.title': 'Diagrammfarben', 'palette.classic': 'Klassisch', 'palette.balanced': 'Ausgewogen', 'palette.vivid': 'Kräftig',
     'panel.log_past': 'Vergangene Öffnung erfassen', 'panel.last24': 'Heute (00:00 – 24:00)', 'panel.consumption24': 'Kumulierter Verbrauch heute (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (Vortag)', 'panel.consumption24_empty': 'Heute gibt es noch nicht genug Zählerstände.', 'panel.consumption24_help': 'Beginnt um 00:00 bei 0 und wird im Laufe des Tages weitergezeichnet. Die Punkte sind von Hand erfasste Zählerstände; die Linie dazwischen ist eine Schätzung. Die gestrichelte Linie ist der ganze Vortag zur gleichen Uhrzeit.',
     'panel.bands': 'Senkrechte Linien = Fenster geöffnet und geschlossen; die schattierte Fläche ist die Zeit, in der es offen war.',
     'filters': 'Filter', 'since': 'Von', 'until': 'Bis', 'filter': 'Filtern', 'search': 'Suchen',
@@ -2398,9 +2407,17 @@ function translatePage() {
 // ======================================================================
 //  State and utilities
 // ======================================================================
-// Validated for color-vision deficiency on the light and dark themes: the first five are distinct from each other,
-// the remaining ones only from their neighbors, so keep this order.
-const COLORS = ['#1e9dc8', '#d0457c', '#63a402', '#7e68e3', '#a35e16', '#3774b5', '#228653', '#bc71ab'];
+// Chart palettes, chosen in the theme menu and kept in this browser. Always 8 colors of 6 digits (some charts append
+// the opacity), in this order: neighbors are the most distinct. 'balanced' and 'vivid' are validated for color-vision
+// deficiency on both themes; 'classic' is the one of the first version, and its red and green are hard to tell apart.
+const PALETTES = {
+  classic: { light: ['#5856d6', '#e55353', '#2eb85c', '#f9b115', '#3399ff', '#9c27b0', '#e83e8c', '#20c997'] },
+  balanced: { light: ['#1e9dc8', '#d0457c', '#63a402', '#7e68e3', '#a35e16', '#3774b5', '#228653', '#bc71ab'] },
+  vivid: { light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+           dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] },
+};
+const DEFAULT_PALETTE = 'classic';
+let COLORS = PALETTES[DEFAULT_PALETTE].light;   // the chosen palette on the current theme
 const OUTDOOR_COLOR = '#8a93a2';
 const DAY = 864e5;
 const TABS = ['panel', 'temperatures', 'windows', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'power', 'powerhistory', 'powerperiods', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
@@ -2675,6 +2692,10 @@ function changeLang(newLang) {
   document.querySelectorAll('.flatpickr-input').forEach(i => i._flatpickr?.set('locale', calendarLocale()));
   translatePage();
   updateTitle();
+  renderAll();
+}
+// Draws again what is on screen, after changing the language or the colors
+function renderAll() {
   renderCards();
   renderPlantCards();
   renderPlugCards();
@@ -2682,7 +2703,6 @@ function changeLang(newLang) {
   footerAndHeader();
   const tab = currentTab();
   if (tab === 'settings') renderSettings();
-  else if (tab === 'planthistory' && plantData) drawPlants();
   else if (tab === 'encyclopedia') renderEncyclopedia();
   else if (tab === 'powerhistory') loadPowerHistory();
   else if (tab === 'powerperiods') loadPowerPeriods();
@@ -2705,8 +2725,32 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-coreui-theme', real);
   $('#icon-theme').className = 'fs-5 ' + ({ light: 'cil-sun', dark: 'cil-moon', auto: 'cil-contrast' }[theme]);
   document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
-  redrawCharts();
+  if (!updateColors()) redrawCharts();
 }
+function readPalette() {
+  try { const p = localStorage.getItem('palette'); return Object.hasOwn(PALETTES, p) ? p : DEFAULT_PALETTE; } catch (e) { return DEFAULT_PALETTE; }
+}
+const paletteColors = p => PALETTES[p][document.documentElement.getAttribute('data-coreui-theme')] || PALETTES[p].light;
+// Takes the colors of the chosen palette for the current theme. Returns whether it had to draw everything again.
+function updateColors() {
+  const palette = readPalette(), previous = COLORS;
+  COLORS = paletteColors(palette);
+  document.querySelectorAll('[data-palette]').forEach(b => {
+    b.classList.toggle('active', b.dataset.palette === palette);
+    b.querySelector('[data-swatches]').innerHTML = paletteColors(b.dataset.palette).slice(0, 5)
+      .map(c => `<span class="point" style="background:${c}"></span>`).join(' ');
+  });
+  if (COLORS === previous || !stateLoaded) return false;
+  assignColors();
+  assignMeterColors();
+  renderAll();
+  if (currentTab() === 'panel') loadConsumption24().then(renderPanelWater).catch(err => toast(err.message));
+  return true;
+}
+document.querySelectorAll('[data-palette]').forEach(b => b.addEventListener('click', () => {
+  try { localStorage.setItem('palette', b.dataset.palette); } catch (e) {}
+  updateColors();
+}));
 document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (readTheme() === 'auto') applyTheme('auto'); });
 
@@ -2812,16 +2856,22 @@ window.addEventListener('hashchange', showTab);
 // ======================================================================
 //  Panel
 // ======================================================================
+let stateLoaded = false;
+// Color of each room, plant and plug. By id, so that renaming or filtering doesn't change them
+function assignColors() {
+  state.sensors.map(s => s.id).sort().forEach((id, i) => colorDe[id] = COLORS[i % COLORS.length]);
+  [...state.plants.map(p => p.id).filter(Boolean).sort(), ...state.plant_sensors].forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
+  state.plugs.map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
+}
 async function loadState(silent = false) {
   state = await api('/api/state', { silent });
-  state.sensors.map(s => s.id).sort().forEach((id, i) => colorDe[id] = COLORS[i % COLORS.length]);
+  for (const list of ['plants', 'plant_sensors', 'plugs']) state[list] ||= [];
+  assignColors();
+  stateLoaded = true;
   state.sensors.sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), lang));
   // If someone opened or closed a window (from this or another device), the chart is redrawn
   const signature = state.sensors.map(s => s.open_window?.id || '').join(',');
   if (signatureWindows !== null && signature !== signatureWindows && currentTab() === 'panel') loadPanelChart().catch(() => {});
-  state.plants ||= [];
-  [...state.plants.map(p => p.id).filter(Boolean).sort(), ...(state.plant_sensors ||= [])].forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
-  (state.plugs ||= []).map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
   signatureWindows = signature;
   renderCards();
   renderPlantCards();
@@ -3431,7 +3481,7 @@ function startByData(data, windows, start_at, end_at) {
 const lastDraw = {};
 function redrawCharts() {
   for (const id in lastDraw) draw(id, ...lastDraw[id]);
-  if (currentTab() === 'plants' && plantData) drawPlants();
+  if (currentTab() === 'planthistory' && plantData) drawPlants();
   if (SPACES.power.tabs.includes(currentTab())) redrawPower();
   if (currentTab() === 'panel' && charts['chart-water-panel']) renderPanelWater();
   if (currentTab() === 'energy' && energyView === 'heating') renderConsumption();
@@ -3949,7 +3999,6 @@ let meters = [], meterReadings = [];          // heating
 let waterMeters = [], waterReadings = [];      // hot water
 let allMeters = [], allReadings = [];
 const colorMeter = {};
-const METER_COLORS = COLORS;
 const isWater = m => m?.kind === 'hot_water' || m?.kind === 'cold_water';
 // Only hot water is rated with the Warmwasserspiegel; cold water is just counted
 const isHotWater = m => m?.kind === 'hot_water';
@@ -3978,10 +4027,13 @@ async function loadMeters() {
   const idsCal = new Set(meters.map(m => m.id));
   meterReadings = allReadings.filter(l => idsCal.has(l.meter));
   waterReadings = allReadings.filter(l => !idsCal.has(l.meter));
+  assignMeterColors();
+}
+function assignMeterColors() {
   // A meter without a room takes a color no linked room is using
   const roomColors = new Set(meters.map(m => m.sensor && colorDe[m.sensor]));
-  const freeColors = METER_COLORS.filter(c => !roomColors.has(c));
-  meters.forEach((m, i) => colorMeter[m.id] = (m.sensor && colorDe[m.sensor]) || freeColors.shift() || METER_COLORS[i % METER_COLORS.length]);
+  const freeColors = COLORS.filter(c => !roomColors.has(c));
+  meters.forEach((m, i) => colorMeter[m.id] = (m.sensor && colorDe[m.sensor]) || freeColors.shift() || COLORS[i % COLORS.length]);
   waterMeters.forEach((m, i) => colorMeter[m.id] = COLORS[i % COLORS.length]);
 }
 // Reloads and redraws the meter section being viewed
