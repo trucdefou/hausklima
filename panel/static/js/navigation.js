@@ -81,6 +81,7 @@ const TAB_LOADERS = {
   powerperiods: () => loadPowerPeriods(),
   settings: () => { renderSettings(); loadAccess(); if (!isViewer()) loadTelegram(); },
 };
+const showSection = tab => TABS.forEach(x => $('#tab-' + x).hidden = x !== tab);
 function showTab() {
   const old = OLD_TABS[location.hash.slice(1)];
   if (old) { saveEnergyView(old[1]); history.replaceState(null, '', '#' + old[0]); }
@@ -88,7 +89,7 @@ function showTab() {
   const enteringTab = tab !== previousTab;
   disposeTips(document);   // a tooltip open on a link that changed the tab would stay floating
   previousTab = tab;
-  TABS.forEach(x => $('#tab-' + x).hidden = x !== tab);
+  showSection(tab);
   document.querySelectorAll('[data-settings-section]').forEach(d => d.hidden = d.dataset.settingsSection !== section);
   document.querySelectorAll('.sidebar-nav a[data-tab]').forEach(a =>
     a.classList.toggle('active', a.dataset.tab === tab && (!a.dataset.section || a.dataset.section === section)));

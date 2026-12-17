@@ -3,6 +3,7 @@
 let meters = [], meterReadings = [];          // heating
 let waterMeters = [], waterReadings = [];      // hot water
 let allMeters = [], allReadings = [];
+let metersLoaded = false;
 const colorMeter = {};
 const isWater = m => m?.kind === 'hot_water' || m?.kind === 'cold_water';
 // Only hot water is rated with the Warmwasserspiegel; cold water is just counted
@@ -24,6 +25,7 @@ async function loadMeters() {
   let dailyWeather;
   [allMeters, allReadings, pe, dailyWeather] = await Promise.all([api('/api/meters'), api('/api/meter_readings'), api('/api/periods'),
     api('/api/daily_weather').catch(() => [])]);
+  metersLoaded = true;
   prepareDegreeDays(dailyWeather);
   periods = pe.periods;
   closings = pe.closings;

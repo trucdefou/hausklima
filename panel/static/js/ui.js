@@ -48,15 +48,18 @@ $('#dlg-confirm').addEventListener('hidden.coreui.modal', () => {
 let requests = 0, loadTimer = null;
 function loadMore(n) {
   requests = Math.max(0, requests + n);
+  if (requests > 0) clearTimeout(outlineTimer);
   if (requests > 0 && !loadTimer) {
     loadTimer = setTimeout(() => {
       $('#bar-load')?.classList.add('active');
-      if (currentTab() !== 'panel') document.body.classList.add('loading');
+      const outlines = showOutlines();   // an empty tab shows outlines; one with data is dimmed
+      if (!outlines && currentTab() !== 'panel') document.body.classList.add('loading');
     }, 150);
   } else if (requests === 0) {
     clearTimeout(loadTimer); loadTimer = null;
     $('#bar-load')?.classList.remove('active');
     document.body.classList.remove('loading');
+    hideOutlines();
   }
 }
 async function api(url, { silent, ...opts } = {}) {

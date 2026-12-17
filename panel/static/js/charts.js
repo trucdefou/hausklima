@@ -302,8 +302,7 @@ function redrawCharts() {
   if (currentTab() === 'planthistory' && plantData) drawPlants();
   if (SPACES.power.tabs.includes(currentTab())) redrawPower();
   if (currentTab() === 'panel' && charts['chart-water-panel']) renderPanelWater();
-  if (currentTab() === 'energy' && energyView === 'heating') renderConsumption();
-  if (currentTab() === 'energy' && energyView === 'water') renderWaterAnalysis();
+  if (currentTab() === 'energy' && energyView !== 'annual' && metersLoaded) renderEnergyView();
 }
 
 // View preferences per chart (zoom axis and Y axis range), remembered in this browser

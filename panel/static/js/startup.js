@@ -23,12 +23,14 @@ async function refresh() {
   $('#pw-since').value = dateInput(new Date(Date.now() - 6 * DAY));
   $('#en-until').value = dateInput(new Date());
   $('#en-since').value = `${new Date().getFullYear()}-01-01`;
+  if (!location.hash && readSpace() !== 'home') history.replaceState(null, '', '#' + SPACES[readSpace()].tabs[0]);   // reopen where it was left
+  showSection(currentTab());   // the menu and the outlines of the tab are visible while the first data arrives
+  if (currentTab() !== 'settings') updateTitle();   // the section of Settings depends on the user, not known yet
   try {
     [account] = await Promise.all([api('/api/account'), loadState()]);
     document.body.classList.toggle('viewer', isViewer());
   } catch (err) { toast(err.message); }
   loadBackup().then(fillBackup);
-  if (!location.hash && readSpace() !== 'home') history.replaceState(null, '', '#' + SPACES[readSpace()].tabs[0]);   // reopen where it was left
   showTab();
   scheduleLive();
   setInterval(() => { if (!document.hidden) updateLiveTimes(); }, 1000);

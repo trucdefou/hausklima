@@ -76,3 +76,12 @@ body.conn-screen-full { overflow: hidden; }
 /* A user who only reads has no settings other than their own access */
 body.viewer #nav-settings-items > li:not([data-access]) { display: none !important; }
 .modal-backdrop.conf-backdrop { z-index: 1065; }
+/* Outlines while the data of an empty tab arrives (skeleton.js); the content fades in where its outline was */
+@keyframes skeleton-pulse { 50% { opacity: .45; } }
+@keyframes skeleton-enter { from { opacity: 0; } }
+.skeleton-bar { display: block; height: .9rem; margin: .35rem 0; border-radius: .25rem; background: var(--cui-secondary-bg); animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.card-body > .skeleton-bar:nth-child(2) { height: 1.8rem; }
+.skeleton-chart { position: absolute; inset: 0; z-index: 3; border-radius: .25rem; background: var(--cui-secondary-bg); animation: skeleton-pulse 1.4s ease-in-out infinite; transition: opacity .25s; }
+.skeleton-chart.leaving { animation: none; opacity: 0; }
+.skeleton > :not([data-skeleton]) { animation: skeleton-enter .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar, .skeleton-chart, .skeleton > :not([data-skeleton]) { animation: none; transition: none; } }
