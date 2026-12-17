@@ -379,4 +379,5 @@ I18N.de = {
   'contact.help': 'Wähle den Raum jedes Sensors. Ab dann erfasst der Sensor das Öffnen und Schließen, und die Schaltfläche im Dashboard verschwindet. Bei mehreren Sensoren gilt das Fenster als offen, wenn einer offen ist.',
   'contact.no_room': 'Kein Raum',
   'err.window_sensor': 'Das Fenster dieses Raums wird von einem Sensor geöffnet und geschlossen',
+  'contact.detected_by': 'Erkannt von {n}',
 };

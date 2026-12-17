@@ -48,8 +48,8 @@ function renderContacts() {
   $('#a-contacts').innerHTML = contacts.map(c => {
     const badge = c.is_open == null ? ['secondary', 'sensor.unknown'] : c.is_open ? ['warning', 'open'] : ['success', 'contact.closed_short'];
     return `<tr>
-      <td><select class="form-select form-select-sm w-auto" data-contact="${esc(c.id)}" aria-label="${esc(t('room'))}">${optionList(state.sensors, s => nameOf(s.id), t('contact.no_room'))}</select>
-        <div class="small text-body-secondary tabular">${esc(c.id)}</div></td>
+      <td>${esc(c.name || '–')}<div class="small text-body-secondary tabular">${esc(c.id)}</div></td>
+      <td><select class="form-select form-select-sm w-auto" data-contact="${esc(c.id)}" aria-label="${esc(t('room'))}">${optionList(state.sensors, s => nameOf(s.id), t('contact.no_room'))}</select></td>
       <td>${c.connection === 'offline' ? noSignalBadge() : `<span class="badge text-bg-${badge[0]}">${t(badge[1])}</span>`}</td>
       <td>${signalIcon(c.linkquality)}</td>
       <td class="tabular d-none d-md-table-cell">${c.battery != null ? `${whole(c.battery)} %` : '–'}</td>

@@ -379,4 +379,5 @@ I18N.en = {
   'contact.help': 'Choose the room of each sensor. From then on the sensor logs the opening and the closing, and the button of the dashboard disappears. With several sensors, the window counts as open if any of them is.',
   'contact.no_room': 'No room',
   'err.window_sensor': 'The window of that room is opened and closed by a sensor',
+  'contact.detected_by': 'Detected by {n}',
 };

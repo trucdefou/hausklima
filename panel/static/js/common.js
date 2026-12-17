@@ -110,7 +110,7 @@ function nameOf(id) {
   const plug = (state.plugs || []).find(p => p.id === id);   // plugs share the outage log with the sensors
   if (plug) return plug.name;
   const contact = (state.window_sensors || []).find(c => c.id === id);
-  if (contact) return `${t('contact.window')} · ${contact.room ? nameOf(contact.room) : id.slice(-4)}`;
+  if (contact) return contact.name || `${t('contact.window')} · ${contact.room ? nameOf(contact.room) : id.slice(-4)}`;
   return state.sensors.find(s => s.id === id)?.configured_name || `${t('sensor')} ${id.slice(-4)}`;
 }
 const isManual = id => !!state.sensors.find(s => s.id === id)?.manual;

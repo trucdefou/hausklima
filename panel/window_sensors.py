@@ -90,9 +90,9 @@ def sync_room(room, moment):
 
 
 def window_sensors():
-    """Every contact sensor with its room ('' if it has none), state and connection."""
-    states = live.connections()
-    return [{**r, "is_open": None if r["is_open"] is None else bool(r["is_open"]), "connection": states.get(r["id"])}
+    """Every contact sensor with its name, room ('' if it has none), state and connection."""
+    states, names = live.connections(), live.names()
+    return [{**r, "name": names.get(r["id"], ""), "is_open": None if r["is_open"] is None else bool(r["is_open"]), "connection": states.get(r["id"])}
             for r in fetch("SELECT * FROM window_sensors ORDER BY id")]
 
 
@@ -100,7 +100,8 @@ WINDOW_NAME = {"es": "Ventana", "en": "Window", "de": "Fenster"}
 
 
 def window_sensor_names(cfg, lang="es"):
-    return {r["id"]: f"{WINDOW_NAME[lang]} · {name_of(r['room'], cfg, lang) if r['room'] else r['id'][-4:]}"
+    names = live.names()
+    return {r["id"]: names.get(r["id"]) or f"{WINDOW_NAME[lang]} · {name_of(r['room'], cfg, lang) if r['room'] else r['id'][-4:]}"
             for r in fetch("SELECT id, room FROM window_sensors")}
 
 

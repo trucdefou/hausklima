@@ -379,4 +379,5 @@ I18N.es = {
   'contact.help': 'Elige la habitación de cada sensor. Desde entonces es el sensor quien registra la apertura y el cierre, y el botón del panel desaparece. Con varios sensores, la ventana cuenta como abierta si lo está alguno.',
   'contact.no_room': 'Sin habitación',
   'err.window_sensor': 'La ventana de esa habitación la abre y la cierra un sensor',
+  'contact.detected_by': 'Detectada por {n}',
 };

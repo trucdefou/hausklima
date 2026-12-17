@@ -140,6 +140,7 @@ def on_devices(devices):
     for name, state in states.items():
         update_connection_state(name, state)
     close_outages_of_removed()
+    live.mark_changed()   # a device may have a new name
 
 
 def update_connection_state(name, state):

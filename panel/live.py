@@ -56,6 +56,11 @@ class LiveState:
         with self.lock:
             return set(self.ieee_by_name.values())
 
+    def names(self):
+        """IEEE address -> name given in Zigbee2MQTT, only of the devices that were given one."""
+        with self.lock:
+            return {ieee: name for name, ieee in self.ieee_by_name.items() if name != ieee}
+
     def is_removed(self, name):
         """A message from a renamed or removed device: an old one that the broker kept."""
         return bool(self.ieee_by_name) and name not in self.ieee_by_name

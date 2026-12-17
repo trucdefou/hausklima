@@ -126,10 +126,11 @@ function renderCards() {
 
 // Instead of the button, in the rooms whose window is opened and closed by a sensor
 function htmlWindowIndicator(s) {
-  const v = s.open_window, offline = state.window_sensors.some(c => c.room === s.id && c.connection === 'offline');
+  const v = s.open_window, contacts = state.window_sensors.filter(c => c.room === s.id);
+  const offline = contacts.some(c => c.connection === 'offline'), names = contacts.map(c => c.name).filter(Boolean).join(', ');
   return `<div class="rounded border text-center px-2 py-1 ${v ? 'border-warning bg-warning-subtle' : ''}">
     <div class="fw-semibold"><i class="cil-window me-1"></i>${v ? t('contact.open', { d: duration(v.start_at) }) : t('contact.closed')}</div>
-    <div class="small text-body-secondary"><i class="cil-wifi-signal-4 me-1"></i>${t('contact.detected')}${offline ? ` ${noSignalBadge()}` : ''}</div></div>`;
+    <div class="small text-body-secondary"><i class="cil-wifi-signal-4 me-1"></i>${names ? t('contact.detected_by', { n: esc(names) }) : t('contact.detected')}${offline ? ` ${noSignalBadge()}` : ''}</div></div>`;
 }
 
 function htmlSelectorThermostat(s) {

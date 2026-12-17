@@ -132,3 +132,14 @@ def test_a_removed_sensor_gives_the_button_back(admin):
 def test_only_administrators_link(viewer, admin):
     assert link(viewer).status_code == 403
     assert link(admin, room="0xunknown").status_code == 400 and link(admin, sensor="0xnone").status_code == 404
+
+
+def test_name_given_in_zigbee2mqtt(admin):
+    def name():
+        return next(s["name"] for s in admin.get("/api/state").json["window_sensors"] if s["id"] == CONTACT)
+    assert name() == "Contact"
+    version = live.version
+    send("bridge/devices", [{"friendly_name": "Window 1", "ieee_address": CONTACT}])
+    assert name() == "Window 1" and live.version > version
+    send("bridge/devices", [{"friendly_name": CONTACT, "ieee_address": CONTACT}])
+    assert name() == ""   # it was not given any
