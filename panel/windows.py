@@ -163,9 +163,8 @@ def api_windows_csv():
 @blueprint.post("/api/windows")
 def api_create_window():
     data = request_json()
-    data.setdefault("start_at", now())
-    data.setdefault("end_at", "")
-    v = apply_changes({"id": new_id(), "note": ""}, data)
+    opened_now = "start_at" not in data
+    v = apply_changes({"id": new_id(), "note": ""}, {"start_at": now(), "end_at": "", **data})
     with live.lock, connection() as conn:
         if not v["end_at"] and other_window_open(conn, v["sensor"]):
             abort(409, "err.already_open")
@@ -176,7 +175,7 @@ def api_create_window():
     if not v["end_at"]:
         notify_window("opened", v)
         publish_open_windows()
-    if "start_at" not in request_json():
+    if opened_now:
         read_instantly(v["start_at"])  # the reading at opening time is the reference (max.)
     return jsonify(with_name(v, read_config())), 201
 
