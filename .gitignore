@@ -12,3 +12,4 @@ zigbee2mqtt/data/
 # Python
 __pycache__/
 *.pyc
+caddy/data/

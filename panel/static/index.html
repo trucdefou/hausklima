@@ -1042,6 +1042,11 @@
               </div>
             </div>
           </div>
+          <div class="card" id="ac-log-card" hidden>
+            <div class="card-header"><i class="cil-history me-2"></i><strong data-i18n="access.log"></strong></div>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0" id="ac-log"></table></div>
+            <div class="card-footer small text-body-secondary" data-i18n="access.log_help"></div>
+          </div>
         </div>
         <div class="d-flex flex-column gap-4 mb-4" data-settings-section="home" hidden>
           <div class="card">
@@ -1475,6 +1480,8 @@ const I18N = {
     'access.role': 'Rol',
     'access.active': 'Activo',
     'access.last_login': 'Último ingreso',
+    'access.log': 'Consultas de los agentes', 'access.agent': 'Agente', 'access.query': 'Consulta', 'access.query_failed': 'con error',
+    'access.log_help': 'Qué consultó cada agente y con qué usuario, de los últimos 90 días. El nombre del agente lo elige la propia aplicación.',
     'access.role_admin': 'Administrador',
     'access.role_viewer': 'Lectura',
     'access.add_user': 'Crear usuario',
@@ -1818,6 +1825,8 @@ const I18N = {
     'access.role': 'Role',
     'access.active': 'Active',
     'access.last_login': 'Last sign-in',
+    'access.log': 'Agent queries', 'access.agent': 'Agent', 'access.query': 'Query', 'access.query_failed': 'failed',
+    'access.log_help': 'What each agent asked and with which user, for the last 90 days. The name of the agent is chosen by the application itself.',
     'access.role_admin': 'Administrator',
     'access.role_viewer': 'Read only',
     'access.add_user': 'Create user',
@@ -2161,6 +2170,8 @@ const I18N = {
     'access.role': 'Rolle',
     'access.active': 'Aktiv',
     'access.last_login': 'Letzte Anmeldung',
+    'access.log': 'Abfragen der Agenten', 'access.agent': 'Agent', 'access.query': 'Abfrage', 'access.query_failed': 'fehlgeschlagen',
+    'access.log_help': 'Was jeder Agent mit welchem Benutzer abgefragt hat, in den letzten 90 Tagen. Den Namen des Agenten wählt die Anwendung selbst.',
     'access.role_admin': 'Administrator',
     'access.role_viewer': 'Nur Lesen',
     'access.add_user': 'Benutzer anlegen',
@@ -6381,6 +6392,7 @@ $('#tg-token-delete').addEventListener('click', async () => {
 //  Users and access of AI agents
 // ======================================================================
 let usersData = null;   // /api/users, only for administrators
+let agentLog = [];      // /api/users/agent_log, likewise
 const fmtEpoch = s => s ? fmtDateTime(isoLocal(new Date(s * 1000))) : t('access.never');
 const roleOptions = selected => ['viewer', 'admin'].map(r => `<option value="${r}"${r === selected ? ' selected' : ''}>${esc(t('access.role_' + r))}</option>`).join('');
 const accessRow = (a, withUser) => `<tr>${withUser ? `<td>${esc(a.username)}</td>` : ''}<td>${esc(a.name)}</td><td>${esc(t('access.kind_' + a.kind))}</td>
@@ -6396,7 +6408,7 @@ function renderAccess() {
   $('#ac-me').textContent = `${account.user.username} · ${t('access.role_' + account.user.role)}`;
   $('#ac-url').innerHTML = account.mcp_url ? `${esc(t('access.url'))}: <code class="user-select-all">${esc(account.mcp_url)}</code>` : esc(t('access.no_url'));
   $('#ac-own').innerHTML = account.access.map(a => accessRow(a)).join('') || `<tr><td colspan="6" class="text-body-secondary">${esc(t('access.none'))}</td></tr>`;
-  $('#ac-users-card').hidden = !usersData;
+  $('#ac-users-card').hidden = $('#ac-log-card').hidden = !usersData;
   if (!usersData) return;
   $('#ac-users').innerHTML = usersData.users.map(u => {
     const own = u.id === account.user.id, off = own ? ' disabled' : '';
@@ -6409,11 +6421,16 @@ function renderAccess() {
   const others = usersData.access.filter(a => a.username !== account.user.username);
   $('#ac-others').hidden = !others.length;
   $('#ac-others-rows').innerHTML = others.map(a => accessRow(a, true)).join('');
+  $('#ac-log').innerHTML = `<thead><tr><th>${t('log.when')}</th><th>${t('access.username')}</th><th>${t('access.agent')}</th><th>${t('access.query')}</th><th>${t('log.detail')}</th></tr></thead><tbody>` +
+    (agentLog.map(l => `<tr><td class="text-nowrap">${esc(fmtEpoch(l.timestamp))}</td><td>${esc(l.username)}</td><td>${esc(l.agent)}</td>
+      <td class="text-nowrap"><code>${esc(l.tool)}</code>${l.ok ? '' : ` <span class="badge text-bg-warning">${esc(t('access.query_failed'))}</span>`}</td>
+      <td class="small text-break">${esc(l.arguments)}</td></tr>`).join('') || `<tr><td colspan="5" class="text-center text-body-secondary py-4">${t('no_records')}</td></tr>`) + '</tbody>';
+  paginateTable('#ac-log');
 }
 async function loadAccess() {
   try {
     account = await api('/api/account');
-    usersData = isViewer() ? null : await api('/api/users');
+    [usersData, agentLog] = isViewer() ? [null, []] : await Promise.all([api('/api/users'), api('/api/users/agent_log')]);
     renderAccess();
   } catch (err) { toast(err.message); }
 }

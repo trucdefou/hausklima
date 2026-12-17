@@ -139,6 +139,36 @@ The frontend is plain static files (CoreUI, Chart.js, chartjs-plugin-zoom, flatp
 
 7. Open the dashboard at `http://<host>:8082` and give each sensor a room name. The dashboard settings also let you set the location (for outdoor weather), the logging interval and the reference ranges for temperature and humidity.
 
+## Sensors in one place, dashboard on a server
+
+By default everything runs on one machine. The sensors can also stay in the house and the dashboard run on a server on the internet:
+
+```
+House                                                     Server
+sensors ──► zigbee2mqtt / theengs ──► mosquitto ──TLS──► mosquitto ──► panel ──► caddy ──► browser
+                                                 :8883                                :443
+```
+
+- Zigbee2MQTT doesn't change: it publishes to the broker of the house, which forwards the readings encrypted with a key shared with the server.
+- The connection goes out from the house, so its router needs no open ports. It only goes one way: the server can't control the Zigbee network.
+- Without internet, the broker of the house keeps the messages and sends them later. They are then stored with their real time. Plant sensors send none, so the `plant-times` service adds the time at which each message arrives.
+- One house per server.
+
+**Server** (a domain pointing to it, and ports 80, 443 and 8883 open):
+
+```bash
+git clone https://github.com/trucdefou/hausklima.git && cd hausklima
+cp .env.server.example .env && chmod 600 .env   # fill it in
+mkdir -p data                                   # must belong to the user 1000
+docker compose up -d --build
+```
+
+**House** (the machine with the Zigbee dongle): follow [Installation](#installation) with `cp .env.house.example .env` in step 2 and without steps 4 and 7. `HOUSE_ID` and `HOUSE_KEY` must be the same on both sides. `docker compose logs mosquitto` on the server shows `New client connected ... as house-<HOUSE_ID>` when it works.
+
+The readings use the local time of the house: `TZ` in both compose files must be the one of the house.
+
+**Moving an existing installation**: run `docker compose down` in the house, copy its `data/` folder to the server, replace `.env` on both sides and start the server first. The sensors don't have to be paired again, because `zigbee2mqtt/data/` stays in the house.
+
 ## Plant sensors (Mi Flora)
 
 The Xiaomi Mi Flora / Flower Care sensor (HHCCJCY01, sold "for the Mijia app") uses Bluetooth LE, not Zigbee. The `theengs` service ([Theengs Gateway](https://gateway.theengs.io/)) listens to its advertisements with the Bluetooth adapter built into the Raspberry Pi and publishes them to mosquitto under `home/TheengsGateway/BTtoMQTT/<MAC>`. It doesn't pair or connect to the sensor, so the app and the battery are not affected.
@@ -211,7 +241,7 @@ Then connect the agent:
 - **Agents that can sign in (OAuth)**: add a remote MCP server (Streamable HTTP) with the address `https://house.example.com/mcp`, and sign in with a user of the dashboard.
 - **Agents that can't sign in**: create a token in **Settings → Users and access** and send it in the header `Authorization: Bearer <token>`. On this machine it also works without `PUBLIC_URL`, at `http://localhost:8093/mcp`.
 
-What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section.
+What an agent reads is sent to its AI provider. Connected agents and tokens are listed, and can be revoked, in the same section. Administrators also see there what each agent asked during the last 90 days.
 
 ## Data
 

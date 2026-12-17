@@ -32,6 +32,9 @@ REFRESH_GRACE_SECONDS = 60              # a client that lost the answer may repe
 UNUSED_CLIENT_SECONDS = 24 * 3600
 MAX_CLIENTS = 200
 MAX_PERSONAL_TOKENS = 20
+AGENT_LOG_DAYS = 90
+AGENT_LOG_SHOWN = 500
+MAX_ARGUMENTS = 1000
 PERSONAL_TOKEN_DAYS = (30, 90, 365, 0)  # 0 = does not expire
 
 SCHEMA = """
@@ -76,6 +79,17 @@ CREATE TABLE IF NOT EXISTS tokens (
     used_at    INTEGER                            -- refresh tokens: when it was exchanged for a new one
 );
 CREATE INDEX IF NOT EXISTS tokens_by_grant ON tokens (grant_id);
+-- What each agent asked the MCP server. The names are copied: the rows outlive the user and the access
+CREATE TABLE IF NOT EXISTS agent_log (
+    id         INTEGER PRIMARY KEY,
+    timestamp  INTEGER NOT NULL,
+    username   TEXT NOT NULL,
+    agent      TEXT NOT NULL,                     -- name given by the agent itself, or the one of the personal token
+    tool       TEXT NOT NULL,
+    arguments  TEXT NOT NULL DEFAULT '',          -- JSON, shortened
+    ok         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS agent_log_by_time ON agent_log (timestamp);
 """
 
 db_path = None                # set in init()
@@ -336,6 +350,27 @@ def introspect(token):
             conn.execute("UPDATE tokens SET last_used = ? WHERE id = ?", (now, row["id"]))
     return {"user": row["user"], "username": row["username"], "role": row["role"], "scope": SCOPE,
             "client_id": row["client"] or "personal-token", "expires_at": row["expires_at"]}
+
+
+def log_agent(token, tool, arguments, ok):
+    """Records a call to the MCP server. The token was checked when the call began: it may have been revoked since."""
+    now = timestamp()
+    with connection(write=True) as conn:
+        row = conn.execute("SELECT u.username, COALESCE(c.name, t.name) AS agent FROM tokens t JOIN users u ON u.id = t.user "
+                           "LEFT JOIN oauth_clients c ON c.id = t.client WHERE t.hash = ?", (digest(token),)).fetchone()
+        if row is None:
+            return
+        arguments = json.dumps(arguments, ensure_ascii=False) if arguments else ""
+        if len(arguments) > MAX_ARGUMENTS:
+            arguments = arguments[:MAX_ARGUMENTS] + "…"
+        conn.execute("INSERT INTO agent_log (timestamp, username, agent, tool, arguments, ok) VALUES (?, ?, ?, ?, ?, ?)",
+                     (now, row["username"], row["agent"], str(tool)[:100], arguments, int(bool(ok))))
+        conn.execute("DELETE FROM agent_log WHERE timestamp < ?", (now - AGENT_LOG_DAYS * 24 * 3600,))
+
+
+def list_agent_log():
+    with connection() as conn:
+        return [dict(r) for r in conn.execute("SELECT * FROM agent_log ORDER BY id DESC LIMIT ?", (AGENT_LOG_SHOWN,))]
 
 
 def purge():

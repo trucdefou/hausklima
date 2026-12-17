@@ -46,6 +46,13 @@ def introspect():
     return jsonify({"active": True, **data} if data else {"active": False})
 
 
+@blueprint.post("/internal/agent_log")
+def agent_log():
+    data = request.get_json(silent=True) or {}
+    auth.log_agent(str(data.get("token") or ""), data.get("tool"), data.get("arguments"), data.get("ok"))
+    return jsonify(ok=True)
+
+
 def open_read_only():
     conn = sqlite3.connect(f"file:{climate_db}?mode=ro", uri=True, timeout=5)
     conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, SQL_MAX_VALUE)
