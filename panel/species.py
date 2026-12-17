@@ -102,6 +102,15 @@ BUILTIN_SPECIES = [
               "en": "Easy to care for. Moderate watering, letting the surface dry. Plenty of indirect light.",
               "de": "Pflegeleicht. Mäßig gießen, Oberfläche antrocknen lassen. Viel indirektes Licht."},
              (20, 60), (1500, 25000), (350, 2000), (10, 30), (13, 27), (40, 65)),
+    _species("hedera_helix", "Hedera helix",
+             {"es": "Hiedra", "en": "English ivy", "de": "Efeu"},
+             {"es": "Tierra ligeramente húmeda, sin encharcar. Luz media o intensa sin sol fuerte. Prefiere sitios "
+                    "frescos: con calor y aire seco le sale araña roja. Tóxica para mascotas y personas.",
+              "en": "Keep the soil slightly moist, never waterlogged. Medium to bright light without harsh sun. "
+                    "Prefers cool spots: warm, dry air brings spider mites. Toxic to pets and people.",
+              "de": "Erde leicht feucht halten, keine Staunässe. Halbschattig bis hell, ohne pralle Sonne. Mag es "
+                    "kühl: Bei warmer, trockener Luft drohen Spinnmilben. Giftig für Haustiere und Menschen."},
+             (20, 60), (1000, 20000), (350, 1500), (5, 25), (7, 24), (45, 75)),
     _species("aloe_vera", "Aloe vera",
              {"es": "Aloe vera", "en": "Aloe vera", "de": "Echte Aloe"},
              {"es": "Suculenta: regar a fondo y esperar a que la tierra se seque del todo. Mucha luz y sol. En "

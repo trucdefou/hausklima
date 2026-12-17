@@ -111,19 +111,21 @@
       <ul class="dropdown-menu dropdown-menu-dark">
         <li><a class="dropdown-item" href="#panel" data-space-link="home"><i class="cil-home me-2"></i><span data-i18n="app.title"></span></a></li>
         <li><a class="dropdown-item" href="#plants" data-space-link="plants"><i class="cil-leaf me-2"></i><span data-i18n="space.plants"></span></a></li>
+        <li><a class="dropdown-item" href="#power" data-space-link="power"><i class="cil-bolt me-2"></i><span data-i18n="space.power"></span></a></li>
       </ul>
     </div>
     <button class="btn-close d-lg-none" type="button" data-coreui-theme="dark" data-i18n-aria="close" id="close-sidebar"></button>
   </div>
-  <!-- Each item belongs to a space (data-space): home climate or plants -->
+  <!-- Each item belongs to a space (data-space): home climate, plants or power. Those without one are in all -->
   <ul class="sidebar-nav">
     <li class="nav-title" data-space="plants" data-i18n="nav.monitoring"></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#plants" data-tab="plants"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.plant_panel"></span></a></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#planthistory" data-tab="planthistory"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.planthistory"></span></a></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#encyclopedia" data-tab="encyclopedia"><i class="nav-icon cil-book"></i> <span data-i18n="nav.encyclopedia"></span></a></li>
-    <li class="nav-title" data-space="plants" data-i18n="nav.system"></li>
-    <li class="nav-item" data-space="plants"><a class="nav-link" href="#settings/sensors" data-tab="settings" data-section="sensors"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_sensors"></span></a></li>
-    <li class="nav-item" data-space="plants"><a class="nav-link" href="/logout"><i class="nav-icon cil-account-logout"></i> <span data-i18n="nav.exit"></span></a></li>
+    <li class="nav-title" data-space="power" data-i18n="nav.monitoring"></li>
+    <li class="nav-item" data-space="power"><a class="nav-link" href="#power" data-tab="power"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.power"></span></a></li>
+    <li class="nav-item" data-space="power"><a class="nav-link" href="#powerhistory" data-tab="powerhistory"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.powerhistory"></span></a></li>
+    <li class="nav-item" data-space="power"><a class="nav-link" href="#powerperiods" data-tab="powerperiods"><i class="nav-icon cil-calendar"></i> <span data-i18n="nav.powerperiods"></span></a></li>
     <li class="nav-title" data-space="home" data-i18n="nav.monitoring"></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#panel" data-tab="panel"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.panel"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#temperatures" data-tab="temperatures"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.temperatures"></span></a></li>
@@ -135,18 +137,22 @@
     <li class="nav-item" data-space="home"><a class="nav-link" href="#readings" data-tab="readings"><i class="nav-icon cil-notes"></i> <span data-i18n="nav.readings"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#water" data-tab="water"><i class="nav-icon cil-shower"></i> <span data-i18n="nav.water"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#periods" data-tab="periods"><i class="nav-icon cil-calendar"></i> <span data-i18n="nav.periods"></span></a></li>
-    <li class="nav-title" data-space="home" data-i18n="nav.system"></li>
-    <li class="nav-group" data-space="home" id="nav-settings">
+    <li class="nav-title" data-i18n="nav.system"></li>
+    <li class="nav-group" id="nav-settings">
       <a class="nav-link nav-group-toggle" href="#" role="button" aria-expanded="false" aria-controls="nav-settings-items"><i class="nav-icon cil-settings"></i> <span data-i18n="nav.settings"></span></a>
       <ul class="nav-group-items" id="nav-settings-items">
         <li class="nav-item"><a class="nav-link" href="#settings/general" data-tab="settings" data-section="general"><i class="nav-icon cil-options"></i> <span data-i18n="settings.sec_general"></span></a></li>
-        <li class="nav-item"><a class="nav-link" href="#settings/sensors" data-tab="settings" data-section="sensors"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_sensors"></span></a></li>
-        <li class="nav-item"><a class="nav-link" href="#settings/notifications" data-tab="settings" data-section="notifications"><i class="nav-icon cil-bell"></i> <span data-i18n="settings.sec_notifications"></span></a></li>
-        <li class="nav-item"><a class="nav-link" href="#settings/home" data-tab="settings" data-section="home"><i class="nav-icon cil-home"></i> <span data-i18n="settings.sec_home"></span></a></li>
-        <li class="nav-item"><a class="nav-link" href="#settings/references" data-tab="settings" data-section="references"><i class="nav-icon cil-balance-scale"></i> <span data-i18n="settings.sec_references"></span></a></li>
+        <li class="nav-item" data-space="home"><a class="nav-link" href="#settings/climate" data-tab="settings" data-section="climate"><i class="nav-icon cil-home"></i> <span data-i18n="settings.sec_climate"></span></a></li>
+        <li class="nav-item" data-space="home"><a class="nav-link" href="#settings/sensors" data-tab="settings" data-section="sensors"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_sensors"></span></a></li>
+        <li class="nav-item" data-space="home"><a class="nav-link" href="#settings/home" data-tab="settings" data-section="home"><i class="nav-icon cil-building"></i> <span data-i18n="settings.sec_home"></span></a></li>
+        <li class="nav-item" data-space="home"><a class="nav-link" href="#settings/references" data-tab="settings" data-section="references"><i class="nav-icon cil-balance-scale"></i> <span data-i18n="settings.sec_references"></span></a></li>
+        <li class="nav-item" data-space="plants"><a class="nav-link" href="#settings/plantsensors" data-tab="settings" data-section="plantsensors"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_plantsensors"></span></a></li>
+        <li class="nav-item" data-space="home plants"><a class="nav-link" href="#settings/notifications" data-tab="settings" data-section="notifications"><i class="nav-icon cil-bell"></i> <span data-i18n="settings.sec_notifications"></span></a></li>
+        <li class="nav-item" data-space="power"><a class="nav-link" href="#settings/tariff" data-tab="settings" data-section="tariff"><i class="nav-icon cil-euro"></i> <span data-i18n="settings.sec_tariff"></span></a></li>
+        <li class="nav-item" data-space="power"><a class="nav-link" href="#settings/plugs" data-tab="settings" data-section="plugs"><i class="nav-icon cil-wifi-signal-4"></i> <span data-i18n="settings.sec_plugs"></span></a></li>
       </ul>
     </li>
-    <li class="nav-item" data-space="home"><a class="nav-link" href="/logout"><i class="nav-icon cil-account-logout"></i> <span data-i18n="nav.exit"></span></a></li>
+    <li class="nav-item"><a class="nav-link" href="/logout"><i class="nav-icon cil-account-logout"></i> <span data-i18n="nav.exit"></span></a></li>
   </ul>
 </div>
 
@@ -377,6 +383,69 @@
           <div class="card-header"><i class="cil-plant me-2"></i><strong data-i18n="plant.temperature"></strong></div>
           <div class="card-body">
             <div class="chart"><canvas id="chart-plant-temperature"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- POWER (smart plugs) -->
+      <section id="tab-power" hidden>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-5 g-3 mb-4" id="pw-cards"></div>
+        <div class="small text-body-secondary mb-4" data-i18n="power.empty_help" id="pw-empty" hidden></div>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-bolt me-2"></i><strong data-i18n="power.last_24h"></strong></div>
+          <div class="card-body">
+            <div class="chart"><canvas id="chart-power-day"></canvas></div>
+          </div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-bar-chart me-2"></i><strong data-i18n="power.last_30d"></strong></div>
+          <div class="card-body">
+            <div class="chart"><canvas id="chart-energy-month"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- POWER HISTORY -->
+      <section id="tab-powerhistory" hidden>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
+          <div class="card-body">
+            <div class="row g-3 align-items-end">
+              <div class="col-6 col-md-3"><label class="form-label" for="pw-since" data-i18n="since"></label><input type="date" class="form-control" id="pw-since"></div>
+              <div class="col-6 col-md-3"><label class="form-label" for="pw-until" data-i18n="until"></label><input type="date" class="form-control" id="pw-until"></div>
+              <div class="col-12 col-md-3"><label class="form-label" for="pw-plug" data-i18n="power.plug"></label><select class="form-select" id="pw-plug"></select></div>
+              <div class="col-12 col-md-3 d-flex gap-2">
+                <button class="btn btn-primary" id="pw-apply" data-i18n="filter"></button>
+                <a class="btn btn-outline-secondary" id="pw-download"><i class="cil-cloud-download me-1"></i>CSV</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-bolt me-2"></i><strong data-i18n="power.power"></strong></div>
+          <div class="card-body">
+            <div class="chart"><canvas id="chart-power-history"></canvas></div>
+          </div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-bar-chart me-2"></i><strong data-i18n="power.energy"></strong></div>
+          <div class="card-body">
+            <div class="chart"><canvas id="chart-energy-history"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- POWER PERIODS: energy and cost under each tariff -->
+      <section id="tab-powerperiods" hidden>
+        <div class="card mb-4">
+          <div class="card-header d-flex align-items-center"><i class="cil-calendar me-2"></i><strong data-i18n="nav.powerperiods"></strong>
+            <a class="btn btn-sm btn-outline-primary ms-auto" href="#settings/tariff"><i class="cil-pencil me-1"></i><span data-i18n="power.edit_tariffs"></span></a></div>
+          <div class="card-body">
+            <p class="small text-body-secondary"><span data-i18n="power.periods_help"></span> <span class="pw-fee-col" data-i18n="power.fee_help" hidden></span></p>
+            <div class="table-responsive"><table class="table align-middle mb-0 tabular">
+              <thead><tr><th data-i18n="period.period"></th><th class="text-end">€/kWh</th><th class="text-end" data-i18n="power.days"></th><th class="text-end">kWh</th><th class="text-end" data-i18n="power.per_day"></th><th class="text-end" data-i18n="power.cost" id="pw-cost-head"></th><th class="text-end pw-fee-col" data-i18n="power.fee" hidden></th><th class="text-end pw-fee-col" data-i18n="power.total" hidden></th></tr></thead>
+              <tbody id="pw-periods"></tbody>
+            </table></div>
           </div>
         </div>
       </section>
@@ -666,7 +735,44 @@
 
       <!-- SETTINGS -->
       <section id="tab-settings" hidden>
+        <!-- Shared by every space -->
         <div data-settings-section="general" hidden>
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card">
+                <div class="card-header"><i class="cil-clock me-2"></i><strong data-i18n="settings.logging"></strong></div>
+                <div class="card-body">
+                  <label class="form-label" for="a-interval" data-i18n="settings.save_every"></label>
+                  <div class="input-group" style="max-width:240px">
+                    <input type="number" class="form-control" id="a-interval" min="1" max="1440" step="1">
+                    <span class="input-group-text" data-i18n="minutes"></span>
+                  </div>
+                  <div class="form-text"><span data-i18n="settings.rows_per"></span> <code>data/climate.db</code>. <span data-i18n="settings.export"></span></div>
+                  <label class="form-label mt-3" for="a-live" data-i18n="settings.live"></label>
+                  <div class="input-group" style="max-width:240px">
+                    <input type="number" class="form-control" id="a-live" min="3" max="300" step="1">
+                    <span class="input-group-text" data-i18n="settings.seconds"></span>
+                  </div>
+                  <div class="form-text" data-i18n="settings.live_help"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card">
+                <div class="card-header"><i class="cil-cloud-download me-2"></i><strong data-i18n="settings.all_title"></strong></div>
+                <div class="card-body">
+                  <p class="small text-body-secondary" data-i18n="settings.all_help"></p>
+                  <a class="btn btn-outline-primary" id="a-all" href="/api/all.zip"><i class="cil-cloud-download me-1"></i><span data-i18n="settings.all_btn"></span></a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end align-items-center gap-3 mb-4">
+            <button class="btn btn-primary" id="a-save" data-i18n="settings.save"></button>
+          </div>
+        </div>
+        <!-- Home climate -->
+        <div data-settings-section="climate" hidden>
           <div class="row g-4 mb-4">
             <div class="col-lg-7 d-flex flex-column gap-4">
               <div class="card">
@@ -678,23 +784,6 @@
               </div>
             </div>
             <div class="col-lg-5 d-flex flex-column gap-4">
-              <div class="card">
-                <div class="card-header"><i class="cil-clock me-2"></i><strong data-i18n="settings.saved"></strong></div>
-                <div class="card-body">
-                  <label class="form-label" for="a-interval" data-i18n="settings.save_every"></label>
-                  <div class="input-group" style="max-width:240px">
-                    <input type="number" class="form-control" id="a-interval" min="1" max="1440" step="1">
-                    <span class="input-group-text" data-i18n="minutes"></span>
-                  </div>
-                  <div class="form-text"><span data-i18n="settings.rows_per"></span> <code>data/weather.db</code>. <span data-i18n="settings.export"></span></div>
-                  <label class="form-label mt-3" for="a-live" data-i18n="settings.live"></label>
-                  <div class="input-group" style="max-width:240px">
-                    <input type="number" class="form-control" id="a-live" min="3" max="300" step="1">
-                    <span class="input-group-text" data-i18n="settings.seconds"></span>
-                  </div>
-                  <div class="form-text" data-i18n="settings.live_help"></div>
-                </div>
-              </div>
               <div class="card">
                 <div class="card-header"><i class="cil-check me-2"></i><strong data-i18n="ref.title"></strong></div>
                 <div class="card-body">
@@ -733,17 +822,10 @@
                   <div class="form-text" id="a-move-in-help" data-i18n="movein.help"></div>
                 </div>
               </div>
-              <div class="card">
-                <div class="card-header"><i class="cil-cloud-download me-2"></i><strong data-i18n="settings.all_title"></strong></div>
-                <div class="card-body">
-                  <p class="small text-body-secondary" data-i18n="settings.all_help"></p>
-                  <a class="btn btn-outline-primary" id="a-all" href="/api/all.zip"><i class="cil-cloud-download me-1"></i><span data-i18n="settings.all_btn"></span></a>
-                </div>
-              </div>
             </div>
           </div>
           <div class="d-flex justify-content-end align-items-center gap-3 mb-4">
-            <button class="btn btn-primary" id="a-save" data-i18n="settings.save"></button>
+            <button class="btn btn-primary" id="c-save" data-i18n="settings.save"></button>
           </div>
         </div>
         <div class="d-flex flex-column gap-4 mb-4" data-settings-section="sensors" hidden>
@@ -768,14 +850,6 @@
             </div>
           </div>
           <div class="card">
-            <div class="card-header"><i class="cil-leaf me-2"></i><strong data-i18n="plant.settings_title"></strong></div>
-            <div class="card-body">
-              <p class="small text-body-secondary" data-i18n="plant.settings_help"></p>
-              <div id="a-plants" class="mb-3"></div>
-              <a class="btn btn-outline-primary" href="#plants"><i class="cil-leaf me-1"></i><span data-i18n="plant.manage"></span></a>
-            </div>
-          </div>
-          <div class="card">
             <div class="card-header"><i class="cil-pencil me-2"></i><strong data-i18n="manual.card_title"></strong></div>
             <div class="card-body">
               <p class="small text-body-secondary" data-i18n="manual.help"></p>
@@ -784,6 +858,68 @@
                 <input class="form-control" id="a-manual-name" maxlength="40" data-i18n-ph="manual.name_ph">
                 <button class="btn btn-outline-primary" id="a-manual-create"><i class="cil-plus me-1"></i><span data-i18n="create"></span></button>
               </div>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-column gap-4 mb-4" data-settings-section="plantsensors" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-leaf me-2"></i><strong data-i18n="plant.settings_title"></strong></div>
+            <div class="card-body">
+              <p class="small text-body-secondary" data-i18n="plant.settings_help"></p>
+              <div id="a-plants" class="mb-3"></div>
+              <a class="btn btn-outline-primary" href="#plants"><i class="cil-leaf me-1"></i><span data-i18n="plant.manage"></span></a>
+            </div>
+          </div>
+        </div>
+        <!-- Power -->
+        <div class="d-flex flex-column gap-4 mb-4" data-settings-section="tariff" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-euro me-2"></i><strong data-i18n="power.price_title"></strong></div>
+            <div class="card-body">
+              <p class="small text-body-secondary" data-i18n="power.price_help"></p>
+              <div class="table-responsive"><table class="table align-middle tabular">
+                <thead><tr><th data-i18n="since"></th><th data-i18n="until"></th><th class="text-end">€/kWh</th><th class="text-end" data-i18n="power.fee_unit"></th><th data-i18n="power.tariff_name"></th><th></th></tr></thead>
+                <tbody id="pw-tariffs"></tbody>
+              </table></div>
+              <div class="form-check form-switch mb-4">
+                <input class="form-check-input" type="checkbox" role="switch" id="pw-include-fee">
+                <label class="form-check-label" for="pw-include-fee" data-i18n="power.include_fee"></label>
+                <div class="small text-body-secondary" data-i18n="power.include_fee_help"></div>
+              </div>
+              <form class="row g-3 align-items-end" id="pw-price-form">
+                <input type="hidden" id="pw-tariff-id">
+                <div class="col-6 col-md-3"><label class="form-label" for="pw-from" data-i18n="power.valid_from"></label><input type="date" class="form-control" id="pw-from"></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="pw-price" data-i18n="power.price"></label>
+                  <div class="input-group"><input type="number" class="form-control" id="pw-price" min="0.0001" max="10" step="0.0001" placeholder="0.35" required><span class="input-group-text">€</span></div></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="pw-fee" data-i18n="power.monthly_fee"></label>
+                  <div class="input-group"><input type="number" class="form-control" id="pw-fee" min="0" max="1000" step="0.01" placeholder="13.90"><span class="input-group-text">€</span></div></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="pw-tariff-name" data-i18n="power.tariff_name"></label><input class="form-control" id="pw-tariff-name" maxlength="60" data-i18n-ph="power.tariff_name_ph"></div>
+                <div class="col-12 col-md-3 d-flex gap-2">
+                  <button class="btn btn-primary" id="pw-tariff-save"></button>
+                  <button type="button" class="btn btn-outline-secondary" id="pw-tariff-cancel" data-i18n="cancel" hidden></button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-column gap-4 mb-4" data-settings-section="plugs" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-wifi-signal-4 me-2"></i><strong data-i18n="power.plugs_title"></strong></div>
+            <div class="card-body">
+              <p class="small text-body-secondary" data-i18n="power.plugs_help"></p>
+              <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th data-i18n="power.plug"></th><th data-i18n="sensor.state"></th><th data-i18n="sensor.signal"></th><th data-i18n="sensor.last"></th></tr></thead>
+                <tbody id="pw-signals"></tbody>
+              </table></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><i class="cil-list me-2"></i><strong data-i18n="sensor.log"></strong></div>
+            <div class="card-body">
+              <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th data-i18n="power.plug"></th><th data-i18n="sensor.last"></th><th data-i18n="sensor.detected"></th><th data-i18n="sensor.returned"></th><th data-i18n="sensor.duration"></th></tr></thead>
+                <tbody id="pw-outages"></tbody>
+              </table></div>
             </div>
           </div>
         </div>
@@ -811,17 +947,21 @@
               <div><label class="form-label" for="tg-lang" data-i18n="telegram.lang"></label>
                 <select class="form-select" id="tg-lang"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
               <fieldset><legend class="form-label fs-6" data-i18n="telegram.events"></legend>
+                <div data-space="home">
                 <div class="small fw-semibold text-body-secondary mt-1 mb-1" data-i18n="telegram.group_windows"></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_opened" data-tg-event="window_opened"><label class="form-check-label" for="tg-window_opened" data-i18n="telegram.window_opened"></label></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-window_closed" data-tg-event="window_closed"><label class="form-check-label" for="tg-window_closed" data-i18n="telegram.window_closed"></label></div>
                 <div class="small fw-semibold text-body-secondary mt-3 mb-1" data-i18n="telegram.group_rooms"></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-humidity_range" data-tg-event="humidity_range"><label class="form-check-label d-inline" for="tg-humidity_range" data-i18n="telegram.humidity_range"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.climate_help"></i></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-temperature_range" data-tg-event="temperature_range"><label class="form-check-label d-inline" for="tg-temperature_range" data-i18n="telegram.temperature_range"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.climate_help"></i></div>
-                <div class="form-text mt-0 mb-2"><a href="#settings/general" data-i18n="telegram.climate_link"></a></div>
+                <div class="form-text mt-0 mb-2"><a href="#settings/climate" data-i18n="telegram.climate_link"></a></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_disconnected" data-tg-event="sensor_disconnected"><label class="form-check-label d-inline" for="tg-sensor_disconnected" data-i18n="telegram.sensor_disconnected"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.sensor_disconnected_help"></i></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-sensor_no_data" data-tg-event="sensor_no_data"><label class="form-check-label d-inline" for="tg-sensor_no_data" data-i18n="telegram.sensor_no_data"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.sensor_no_data_help"></i></div>
-                <div class="small fw-semibold text-body-secondary mt-3 mb-1" data-i18n="telegram.group_plants"></div>
+                </div>
+                <div data-space="plants">
+                <div class="small fw-semibold text-body-secondary mt-1 mb-1" data-i18n="telegram.group_plants"></div>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="tg-plant_no_data" data-tg-event="plant_no_data"><label class="form-check-label d-inline" for="tg-plant_no_data" data-i18n="telegram.plant_no_data"></label> <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" data-i18n-tip="telegram.plant_no_data_help"></i></div>
+                </div>
               </fieldset>
               <div class="d-flex flex-wrap justify-content-end gap-2">
                 <button type="button" class="btn btn-outline-primary" id="tg-test" data-i18n="telegram.test"></button>
@@ -1091,8 +1231,23 @@ const I18N = {
     'plant.ideal_max': 'máx. ideal {v}',
     'err.plant_ref': 'En cada rango de la planta, el mínimo tiene que ser menor que el máximo',
     'nav.encyclopedia': 'Enciclopedia',
-    'plant.ideal_tip': 'Rango ideal: {v}',
+    'plant.ideal_tip': 'Rango ideal: {v}', 'plant.measured_tip': 'Dato del {d}',
     'space.plants': 'Plantas',
+    'space.power': 'Strom', 'nav.power': 'Panel', 'nav.powerhistory': 'Historial de consumo',
+    'settings.sec_climate': 'Habitaciones y clima', 'settings.sec_plantsensors': 'Sensores', 'settings.sec_tariff': 'Tarifa', 'settings.sec_plugs': 'Puntos de medición',
+    'settings.logging': 'Guardado de datos', 'power.price_title': 'Tarifa eléctrica', 'power.price': 'Precio por kWh', 'power.set_price': 'Añadir precio para ver el coste',
+    'power.price_help': 'Cada precio vale desde su fecha hasta que empieza el siguiente: al cambiar de tarifa, añade el precio nuevo y los costes anteriores no cambian. Usa el precio por kWh y la cuota fija mensual de tu contrato, con impuestos.',
+    'nav.powerperiods': 'Períodos', 'power.edit_tariffs': 'Editar precios', 'power.valid_from': 'Válido desde', 'power.tariff_name': 'Nombre (opcional)',
+    'power.tariff_name_ph': 'Ej.: Contrato 2027', 'power.add_price': 'Añadir precio', 'power.until_change': 'próximo cambio', 'power.no_tariffs': 'Todavía no hay ningún precio.',
+    'power.confirm_delete_tariff': '¿Borrar este precio? Sus días pasan a tener el precio anterior, o ninguno si era el primero.', 'power.days': 'Días medidos', 'power.per_day': 'kWh por día', 'power.cost': 'Coste', 'power.energy_cost': 'Energía', 'power.fee': 'Cuota fija', 'power.total': 'Total', 'power.monthly_fee': 'Cuota fija al mes', 'power.fee_unit': '€/mes', 'err.monthly_fee': 'La cuota fija tiene que estar entre 0 y 1000 €',
+    'power.in_effect': 'vigente', 'power.upcoming': 'próximo', 'power.periods_help': 'Consumo y coste de tus puntos de medición con cada precio. No incluye el consumo que no pasa por ellos.', 'power.fee_help': 'La cuota fija es la de toda la vivienda, repartida por los días medidos.', 'power.include_fee': 'Incluir la cuota fija en los costes', 'power.include_fee_help': 'Añade la cuota fija y el total en Períodos. Conviene activarlo cuando midas casi todo el consumo de la vivienda; con pocos puntos de medición, la cuota pesa más que la energía.',
+    'err.tariff_date': 'Ya hay un precio que empieza ese día',
+    'power.plugs_title': 'Estado de los puntos de medición', 'power.plugs_help': 'Un punto de medición cuenta como sin señal tras 30 minutos sin datos. Si borras el nombre, vuelve el de Zigbee2MQTT.', 'power.rename': 'Cambiar nombre', 'power.renamed': 'Nombre cambiado',
+    'err.electricity_price': 'El precio por kWh tiene que ser mayor que 0 y como máximo 10 €',
+    'power.plug': 'Punto de medición', 'power.all': 'Todos', 'power.power': 'Potencia', 'power.energy': 'Consumo', 'power.last_24h': 'Potencia, últimas 24 horas',
+    'power.last_30d': 'Consumo, últimos 30 días', 'power.on': 'Encendido', 'power.off': 'Apagado', 'power.today': 'Hoy',
+    'power.yesterday': 'Ayer', 'power.month': 'Este mes', 'power.peak': 'máx. {v}',
+    'power.empty_help': 'Todavía no llegó ningún dato de puntos de medición. Empareja en Zigbee2MQTT un enchufe Zigbee que mida el consumo.',
     'space.choose': 'Elegir panel',
     'nav.plant_panel': 'Panel',
     'nav.planthistory': 'Historial de plantas',
@@ -1193,7 +1348,7 @@ const I18N = {
     'sensor.title': 'Estado de los sensores', 'sensor.help': 'Un sensor cuenta como sin señal tras 2 horas sin datos. Señal: de 0 (nula) a 255 (excelente).', 'sensor.state': 'Estado', 'sensor.signal': 'Señal', 'sensor.battery': 'Batería', 'sensor.last': 'Último dato', 'sensor.connected': 'Conectado', 'sensor.no_signal': 'Sin señal', 'sensor.unknown': 'Sin información', 'sensor.log': 'Registro de cortes', 'sensor.log_help': 'La duración se cuenta desde el último dato recibido, no desde que se detectó el corte.', 'sensor.detected': 'Detectado', 'sensor.returned': 'Volvió', 'sensor.duration': 'Duración', 'sensor.no_outages': 'Sin cortes registrados', 'sensor.continues': 'sigue sin señal', 'sensor.notifications': 'Notificaciones', 'sensor.no_notifications': 'Sin notificaciones',
     'settings.help': 'Para saber qué sensor es cuál, apretá el botón del sensor: su "última lectura" pasa a "recién".',
     'settings.no_sensors': 'No hay sensores todavía.', 'settings.last': 'última lectura {h}', 'settings.no_readings': 'sin lecturas',
-    'settings.saved': 'Guardado de datos', 'settings.save_every': 'Guardar las temperaturas cada',
+    'settings.save_every': 'Guardar las lecturas cada',
     'settings.rows_per': 'Una fila por habitación (y afuera) en la base de datos', 'settings.export': 'El CSV se genera al descargarlo desde Temperaturas.', 'settings.all_title': 'Exportar todos los datos', 'settings.all_help': 'Descarga un ZIP con un CSV por tabla: temperaturas, ventanas, termostatos, medidores, lecturas, períodos y cierres. Sin filtros.', 'settings.all_btn': 'Descargar todo (CSV)', 'settings.outdoor': 'Temperatura de afuera', 'settings.place': 'Ubicación',
     'settings.search_ph': 'Buscar ciudad, ej.: Wiesbaden', 'settings.searching': 'Buscando…', 'settings.no_results': 'Sin resultados',
     'settings.no_save': 'sin guardar', 'settings.save': 'Guardar cambios', 'settings.saved': 'Cambios guardados',
@@ -1353,8 +1508,23 @@ const I18N = {
     'plant.ideal_max': 'ideal max. {v}',
     'err.plant_ref': 'In each plant range, the minimum must be lower than the maximum',
     'nav.encyclopedia': 'Encyclopedia',
-    'plant.ideal_tip': 'Ideal range: {v}',
+    'plant.ideal_tip': 'Ideal range: {v}', 'plant.measured_tip': 'Measured: {d}',
     'space.plants': 'Plants',
+    'space.power': 'Electricity', 'nav.power': 'Dashboard', 'nav.powerhistory': 'Power history',
+    'settings.sec_climate': 'Rooms and climate', 'settings.sec_plantsensors': 'Sensors', 'settings.sec_tariff': 'Tariff', 'settings.sec_plugs': 'Metering points',
+    'settings.logging': 'Data logging', 'power.price_title': 'Electricity tariff', 'power.price': 'Price per kWh', 'power.set_price': 'Add a price to see the cost',
+    'power.price_help': 'Each price holds from its date until the next one starts: when your tariff changes, add the new price and past costs stay the same. Use the price per kWh and the fixed monthly fee in your contract, including taxes.',
+    'nav.powerperiods': 'Periods', 'power.edit_tariffs': 'Edit prices', 'power.valid_from': 'Valid from', 'power.tariff_name': 'Name (optional)',
+    'power.tariff_name_ph': 'E.g. Contract 2027', 'power.add_price': 'Add price', 'power.until_change': 'next change', 'power.no_tariffs': 'There are no prices yet.',
+    'power.confirm_delete_tariff': 'Delete this price? Its days take the previous price, or none if it was the first one.', 'power.days': 'Days measured', 'power.per_day': 'kWh per day', 'power.cost': 'Cost', 'power.energy_cost': 'Energy', 'power.fee': 'Fixed fee', 'power.total': 'Total', 'power.monthly_fee': 'Fixed fee per month', 'power.fee_unit': '€/month', 'err.monthly_fee': 'The fixed fee must be between €0 and €1000',
+    'power.in_effect': 'in effect', 'power.upcoming': 'upcoming', 'power.periods_help': 'Consumption and cost of your metering points under each price. Consumption that does not go through them is not included.', 'power.fee_help': 'The fixed fee is that of the whole home, shared out over the days measured.', 'power.include_fee': 'Include the fixed fee in the costs', 'power.include_fee_help': 'Adds the fixed fee and the total to Periods. Worth turning on once you measure most of the consumption of your home; with few metering points, the fee outweighs the energy.',
+    'err.tariff_date': 'There is already a price starting on that day',
+    'power.plugs_title': 'Metering point status', 'power.plugs_help': 'A metering point counts as having no signal after 30 minutes without data. If you clear the name, the one in Zigbee2MQTT comes back.', 'power.rename': 'Rename', 'power.renamed': 'Name changed',
+    'err.electricity_price': 'The price per kWh must be greater than 0 and at most €10',
+    'power.plug': 'Metering point', 'power.all': 'All', 'power.power': 'Power', 'power.energy': 'Consumption', 'power.last_24h': 'Power, last 24 hours',
+    'power.last_30d': 'Consumption, last 30 days', 'power.on': 'On', 'power.off': 'Off', 'power.today': 'Today',
+    'power.yesterday': 'Yesterday', 'power.month': 'This month', 'power.peak': 'peak {v}',
+    'power.empty_help': 'No metering point data has arrived yet. Pair a Zigbee plug that measures consumption in Zigbee2MQTT.',
     'space.choose': 'Choose dashboard',
     'nav.plant_panel': 'Dashboard',
     'nav.planthistory': 'Plant history',
@@ -1455,7 +1625,7 @@ const I18N = {
     'sensor.title': 'Sensor status', 'sensor.help': 'A sensor counts as having no signal after 2 hours without data. Signal: from 0 (none) to 255 (excellent).', 'sensor.state': 'Status', 'sensor.signal': 'Signal', 'sensor.battery': 'Battery', 'sensor.last': 'Last data', 'sensor.connected': 'Connected', 'sensor.no_signal': 'No signal', 'sensor.unknown': 'Unknown', 'sensor.log': 'Outage log', 'sensor.log_help': 'Duration is counted from the last data received, not from when the outage was detected.', 'sensor.detected': 'Detected', 'sensor.returned': 'Back', 'sensor.duration': 'Duration', 'sensor.no_outages': 'No outages recorded', 'sensor.continues': 'still no signal', 'sensor.notifications': 'Notifications', 'sensor.no_notifications': 'No notifications',
     'settings.help': 'To find out which sensor is which, press the sensor\'s button: its "last reading" changes to "just now".',
     'settings.no_sensors': 'No sensors yet.', 'settings.last': 'last reading {h}', 'settings.no_readings': 'no readings',
-    'settings.saved': 'Data logging', 'settings.save_every': 'Save temperatures every',
+    'settings.save_every': 'Save readings every',
     'settings.rows_per': 'One row per room (and outdoors) in the database', 'settings.export': 'The CSV is generated when you download it from Temperatures.', 'settings.all_title': 'Export all data', 'settings.all_help': 'Downloads a ZIP with one CSV per table: temperatures, windows, thermostats, meters, readings, periods and closings. No filters.', 'settings.all_btn': 'Download everything (CSV)', 'settings.outdoor': 'Outdoor temperature', 'settings.place': 'Location',
     'settings.search_ph': 'Search city, e.g. Wiesbaden', 'settings.searching': 'Searching…', 'settings.no_results': 'No results',
     'settings.no_save': 'unsaved', 'settings.save': 'Save changes', 'settings.saved': 'Changes saved',
@@ -1615,8 +1785,23 @@ const I18N = {
     'plant.ideal_max': 'ideal max. {v}',
     'err.plant_ref': 'In jedem Pflanzenbereich muss das Minimum kleiner als das Maximum sein',
     'nav.encyclopedia': 'Pflanzenlexikon',
-    'plant.ideal_tip': 'Idealbereich: {v}',
+    'plant.ideal_tip': 'Idealbereich: {v}', 'plant.measured_tip': 'Gemessen: {d}',
     'space.plants': 'Pflanzen',
+    'space.power': 'Strom', 'nav.power': 'Übersicht', 'nav.powerhistory': 'Stromverlauf',
+    'settings.sec_climate': 'Räume und Klima', 'settings.sec_plantsensors': 'Sensoren', 'settings.sec_tariff': 'Stromtarif', 'settings.sec_plugs': 'Messpunkte',
+    'settings.logging': 'Datenspeicherung', 'power.price_title': 'Stromtarif', 'power.price': 'Arbeitspreis pro kWh', 'power.set_price': 'Preis eintragen, um die Kosten zu sehen',
+    'power.price_help': 'Jeder Preis gilt ab seinem Datum, bis der nächste beginnt: Trage bei einer Tarifänderung den neuen Preis ein, die bisherigen Kosten bleiben unverändert. Nimm Arbeitspreis und Grundpreis aus deinem Vertrag, inklusive Steuern.',
+    'nav.powerperiods': 'Zeiträume', 'power.edit_tariffs': 'Preise bearbeiten', 'power.valid_from': 'Gültig ab', 'power.tariff_name': 'Name (optional)',
+    'power.tariff_name_ph': 'Z. B. Vertrag 2027', 'power.add_price': 'Preis hinzufügen', 'power.until_change': 'nächste Änderung', 'power.no_tariffs': 'Es gibt noch keine Preise.',
+    'power.confirm_delete_tariff': 'Diesen Preis löschen? Für seine Tage gilt dann der vorherige Preis, oder keiner, wenn es der erste war.', 'power.days': 'Gemessene Tage', 'power.per_day': 'kWh pro Tag', 'power.cost': 'Kosten', 'power.energy_cost': 'Energie', 'power.fee': 'Grundpreis', 'power.total': 'Gesamt', 'power.monthly_fee': 'Grundpreis pro Monat', 'power.fee_unit': '€/Monat', 'err.monthly_fee': 'Der Grundpreis muss zwischen 0 und 1000 € liegen',
+    'power.in_effect': 'gültig', 'power.upcoming': 'künftig', 'power.periods_help': 'Verbrauch und Kosten deiner Messpunkte je Preis. Verbrauch, der nicht darüber läuft, ist nicht enthalten.', 'power.fee_help': 'Der Grundpreis gilt für die ganze Wohnung, anteilig für die gemessenen Tage.', 'power.include_fee': 'Grundpreis in die Kosten einrechnen', 'power.include_fee_help': 'Ergänzt Grundpreis und Gesamtkosten unter Zeiträume. Sinnvoll, wenn du fast den ganzen Verbrauch der Wohnung misst; bei wenigen Messpunkten wiegt der Grundpreis mehr als die Energie.',
+    'err.tariff_date': 'An diesem Tag beginnt bereits ein Preis',
+    'power.plugs_title': 'Status der Messpunkte', 'power.plugs_help': 'Ein Messpunkt gilt nach 30 Minuten ohne Daten als ohne Signal. Ohne eigenen Namen gilt der aus Zigbee2MQTT.', 'power.rename': 'Umbenennen', 'power.renamed': 'Name geändert',
+    'err.electricity_price': 'Der Preis pro kWh muss größer als 0 und höchstens 10 € sein',
+    'power.plug': 'Messpunkt', 'power.all': 'Alle', 'power.power': 'Leistung', 'power.energy': 'Verbrauch', 'power.last_24h': 'Leistung, letzte 24 Stunden',
+    'power.last_30d': 'Verbrauch, letzte 30 Tage', 'power.on': 'Ein', 'power.off': 'Aus', 'power.today': 'Heute',
+    'power.yesterday': 'Gestern', 'power.month': 'Dieser Monat', 'power.peak': 'max. {v}',
+    'power.empty_help': 'Es sind noch keine Messpunktdaten angekommen. Kopple in Zigbee2MQTT eine Zigbee-Steckdose mit Verbrauchsmessung.',
     'space.choose': 'Übersicht wählen',
     'nav.plant_panel': 'Übersicht',
     'nav.planthistory': 'Pflanzenverlauf',
@@ -1717,7 +1902,7 @@ const I18N = {
     'sensor.title': 'Sensorstatus', 'sensor.help': 'Ein Sensor gilt nach 2 Stunden ohne Daten als ohne Signal. Signal: von 0 (keins) bis 255 (ausgezeichnet).', 'sensor.state': 'Status', 'sensor.signal': 'Signal', 'sensor.battery': 'Batterie', 'sensor.last': 'Letzte Daten', 'sensor.connected': 'Verbunden', 'sensor.no_signal': 'Kein Signal', 'sensor.unknown': 'Unbekannt', 'sensor.log': 'Ausfallprotokoll', 'sensor.log_help': 'Die Dauer zählt ab den letzten empfangenen Daten, nicht ab der Erkennung des Ausfalls.', 'sensor.detected': 'Erkannt', 'sensor.returned': 'Zurück', 'sensor.duration': 'Dauer', 'sensor.no_outages': 'Keine Ausfälle erfasst', 'sensor.continues': 'weiterhin kein Signal', 'sensor.notifications': 'Benachrichtigungen', 'sensor.no_notifications': 'Keine Benachrichtigungen',
     'settings.help': 'Um herauszufinden, welcher Sensor welcher ist, drücke die Taste am Sensor: „Letzte Messung" wechselt zu „gerade eben".',
     'settings.no_sensors': 'Noch keine Sensoren.', 'settings.last': 'letzte Messung {h}', 'settings.no_readings': 'keine Messwerte',
-    'settings.saved': 'Datenspeicherung', 'settings.save_every': 'Temperaturen speichern alle',
+    'settings.save_every': 'Messwerte speichern alle',
     'settings.rows_per': 'Eine Zeile pro Raum (und außen) in der Datenbank', 'settings.export': 'Die CSV-Datei wird beim Herunterladen unter „Temperaturen“ erzeugt.', 'settings.all_title': 'Alle Daten exportieren', 'settings.all_help': 'Lädt eine ZIP-Datei mit je einer CSV pro Tabelle herunter: Temperaturen, Fenster, Thermostate, Zähler, Zählerstände, Zeiträume und Abschlüsse. Ohne Filter.', 'settings.all_btn': 'Alles herunterladen (CSV)', 'settings.outdoor': 'Außentemperatur', 'settings.place': 'Standort',
     'settings.search_ph': 'Stadt suchen, z. B. Wiesbaden', 'settings.searching': 'Suche…', 'settings.no_results': 'Keine Ergebnisse',
     'settings.no_save': 'nicht gespeichert', 'settings.save': 'Änderungen speichern', 'settings.saved': 'Änderungen gespeichert',
@@ -1981,7 +2166,7 @@ function translatePage() {
 const COLORS = ['#1e9dc8', '#d0457c', '#63a402', '#7e68e3', '#a35e16', '#3774b5', '#228653', '#bc71ab'];
 const OUTDOOR_COLOR = '#8a93a2';
 const DAY = 864e5;
-const TABS = ['panel', 'temperatures', 'windows', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
+const TABS = ['panel', 'temperatures', 'windows', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'power', 'powerhistory', 'powerperiods', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
 // Dial positions: 0, ❄ (0.5, frost protection) and from 1 to 5 in half points
 const LEVELS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 const LEVEL_MARKS = [0, 0.5, 1, 2, 3, 4, 5];   // those carrying a number (or ❄) on the scale
@@ -1994,7 +2179,7 @@ function fmtLevel(n, html = true) {
   return num(n, Number.isInteger(n) ? 0 : 1);
 }
 
-let state = { sensors: [], outdoor: {}, plants: [], plant_species: [], plant_sensors: [] };
+let state = { sensors: [], outdoor: {}, plants: [], plant_species: [], plant_sensors: [], plugs: [] };
 let colorDe = { outdoor: OUTDOOR_COLOR };
 let windowList = [];
 let temperaturesLoaded = false;
@@ -2051,6 +2236,8 @@ const placeName = () => state.place?.names?.[lang] || state.place?.name || '';
 
 function nameOf(id) {
   if (id === 'outdoor') return t('outdoor');
+  const plug = (state.plugs || []).find(p => p.id === id);   // plugs share the outage log with the sensors
+  if (plug) return plug.name;
   return state.sensors.find(s => s.id === id)?.configured_name || `${t('sensor')} ${id.slice(-4)}`;
 }
 const isManual = id => !!state.sensors.find(s => s.id === id)?.manual;
@@ -2253,12 +2440,15 @@ function changeLang(newLang) {
   updateTitle();
   renderCards();
   renderPlantCards();
+  renderPlugCards();
   fillSelects();
   footerAndHeader();
   const tab = currentTab();
   if (tab === 'settings') renderSettings();
   else if (tab === 'planthistory' && plantData) drawPlants();
   else if (tab === 'encyclopedia') renderEncyclopedia();
+  else if (tab === 'powerhistory') loadPowerHistory();
+  else if (tab === 'powerperiods') loadPowerPeriods();
   else if (tab === 'temperatures') loadTemperatures();
   else if (tab === 'windows') loadWindows();
   else if (tab === 'thermostats') loadThermostats();
@@ -2292,22 +2482,40 @@ $('#close-sidebar').addEventListener('click', () => sidebar().toggle());
 // The hash is "#tab" or, for Settings, "#settings/section"
 const hashParts = () => location.hash.slice(1).split('/');
 function currentTab() { const x = hashParts()[0]; return TABS.includes(x) ? x : 'panel'; }
-const SETTINGS_SECTIONS = ['general', 'sensors', 'notifications', 'home', 'references'];
-function settingsSection() { const x = hashParts()[1]; return SETTINGS_SECTIONS.includes(x) ? x : 'general'; }
-// Two spaces share the page: home climate and plants. The plant tabs belong to the plants space and Settings
-// keeps the space it was opened from. The sidebar only shows the items of the current space.
-const PLANT_TABS = ['plants', 'planthistory', 'encyclopedia'];
-function readSpace() { try { return localStorage.getItem('space') === 'plants' ? 'plants' : 'home'; } catch (e) { return 'home'; } }
+// Settings sections and the spaces they belong to
+const SETTINGS_SECTIONS = {
+  general: ['home', 'plants', 'power'],
+  climate: ['home'], sensors: ['home'], home: ['home'], references: ['home'],
+  plantsensors: ['plants'],
+  notifications: ['home', 'plants'],
+  tariff: ['power'], plugs: ['power'],
+};
+function settingsSection() { const x = hashParts()[1]; return Object.hasOwn(SETTINGS_SECTIONS, x) ? x : 'general'; }
+// Three spaces share the page: home climate, plants and power. A Settings section shared by several spaces keeps the
+// one it was opened from.
+// The sidebar only shows the items of the current space. The first tab of each space is its dashboard.
+const SPACES = {
+  home: { icon: 'cil-home', title: 'app.title', tabs: ['panel'] },   // and every tab that no other space lists
+  plants: { icon: 'cil-leaf', title: 'space.plants', tabs: ['plants', 'planthistory', 'encyclopedia'] },
+  power: { icon: 'cil-bolt', title: 'space.power', tabs: ['power', 'powerhistory', 'powerperiods'] },
+};
+function readSpace() {
+  try { const s = localStorage.getItem('space'); return Object.hasOwn(SPACES, s) ? s : 'home'; } catch (e) { return 'home'; }
+}
 function currentSpace() {
   const tab = currentTab();
-  return PLANT_TABS.includes(tab) ? 'plants' : tab === 'settings' ? readSpace() : 'home';
+  if (tab === 'settings') {
+    const spaces = SETTINGS_SECTIONS[settingsSection()], space = readSpace();
+    return spaces.includes(space) ? space : spaces[0];
+  }
+  return Object.keys(SPACES).find(s => SPACES[s].tabs.includes(tab)) || 'home';
 }
 function applySpace() {
   const space = currentSpace();
   try { localStorage.setItem('space', space); } catch (e) {}
-  document.querySelectorAll('.sidebar-nav [data-space]').forEach(li => li.hidden = li.dataset.space !== space);
-  $('#space-icon').className = 'fs-5 ' + (space === 'plants' ? 'cil-leaf' : 'cil-home');
-  $('#space-title').textContent = t(space === 'plants' ? 'space.plants' : 'app.title');
+  document.querySelectorAll('[data-space]').forEach(el => el.hidden = !el.dataset.space.split(' ').includes(space));
+  $('#space-icon').className = 'fs-5 ' + SPACES[space].icon;
+  $('#space-title').textContent = t(SPACES[space].title);
   document.querySelectorAll('[data-space-link]').forEach(a => a.classList.toggle('active', a.dataset.spaceLink === space));
 }
 function updateTitle() {
@@ -2347,6 +2555,9 @@ function showTab() {
   if (tab === 'thermostats') loadThermostats();
   if (tab === 'planthistory') loadPlants();
   if (tab === 'encyclopedia') showEncyclopedia();
+  if (tab === 'power') loadPowerPanel();
+  if (tab === 'powerhistory') loadPowerHistory();
+  if (tab === 'powerperiods') loadPowerPeriods();
   if (tab === 'readings') showReadings();
   if (tab === 'energy') showEnergy();
   if (tab === 'periods') showPeriods();
@@ -2369,9 +2580,11 @@ async function loadState(silent = false) {
   if (signatureWindows !== null && signature !== signatureWindows && currentTab() === 'panel') loadPanelChart().catch(() => {});
   state.plants ||= [];
   (state.plant_sensors ||= []).forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
+  (state.plugs ||= []).map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
   signatureWindows = signature;
   renderCards();
   renderPlantCards();
+  renderPlugCards();
   fillSelects();
   footerAndHeader();
   if (currentTab() === 'settings') renderSensorSettings();
@@ -2978,6 +3191,7 @@ const lastDraw = {};
 function redrawCharts() {
   for (const id in lastDraw) draw(id, ...lastDraw[id]);
   if (currentTab() === 'plants' && plantData) drawPlants();
+  if (SPACES.power.tabs.includes(currentTab())) redrawPower();
   if (currentTab() === 'panel' && charts['chart-water-panel']) renderPanelWater();
   if (currentTab() === 'energy' && energyView === 'heating') renderConsumption();
   if (currentTab() === 'energy' && energyView === 'water') renderWaterAnalysis();
@@ -4855,7 +5069,12 @@ function plantCard(p) {
       <div class="mt-auto pt-3 d-grid"><button class="btn btn-outline-success" data-new-plant="${esc(p.sensor)}"><i class="cil-plus me-1"></i>${t('plant.create_for_sensor')}</button></div>
     </div></div></div>`;
   const stale = plantStale(p), warnings = plantWarnings(p, !!p.sensor && !stale), sp = speciesById(p.species);
-  const value = m => `<span class="${plantCls(p, m)}" tabindex="0" data-tip="${esc(t('plant.ideal_tip', { v: fmtPlantRange(m, p.ref[m]) }))}">${num(plantValue(p, m), SPECIES_METRICS[m].dec)} ${SPECIES_METRICS[m].unit}</span>`;
+  // Each measurement arrives at its own time, so the tooltip tells the one of that value
+  const tip = m => {
+    const time = plantValue(p, m) == null ? null : AIR_METRICS[m] ? p.air?.last_reading : p.times?.[m];
+    return t('plant.ideal_tip', { v: fmtPlantRange(m, p.ref[m]) }) + (time ? `<br>${t('plant.measured_tip', { d: fmtDateTime(time) })}` : '');
+  };
+  const value = m => `<span class="${plantCls(p, m)}" tabindex="0" data-tip="${esc(tip(m))}">${num(plantValue(p, m), SPECIES_METRICS[m].dec)} ${SPECIES_METRICS[m].unit}</span>`;
   // Where it stands, with the air there: temperature and humidity of the room or outdoors
   const air = p.location ? `<div class="small text-body-secondary mt-1"><i class="cil-location-pin"></i> ${esc(locationName(p.location))}
       ${p.air ? ` · <i class="${AIR_METRICS.air_temperature.icon}"></i> ${value('air_temperature')} · <i class="${AIR_METRICS.air_humidity.icon}"></i> ${value('air_humidity')}` : ' · –'}</div>`
@@ -4989,7 +5208,7 @@ function openPlantDialog(p, sensor = '') {
   const free = (state.plant_sensors || []).filter(s => !taken.has(s));
   $('#dlgp-sensor').innerHTML = `<option value="">${t('plant.no_sensor')}</option>` + free.map(s => {
     const live = state.plants.find(x => x.sensor === s);
-    return `<option value="${esc(s)}">Mi Flora ${esc(s)}${live?.last_reading ? ` · ${esc(ago(live.last_reading))}` : ''}</option>`;
+    return `<option value="${esc(s)}">Mi Flora ${esc(s)}${live?.last_reading ? ` · ${esc(agoText(live.last_reading))}` : ''}</option>`;
   }).join('');
   $('#dlgp-sensor').value = own;
   // Location: a room (any sensor, Zigbee or manual) or outdoors
@@ -5030,6 +5249,141 @@ $('#dlgp-delete').addEventListener('click', async () => {
     await loadState();
   } catch (err) { toast(err.message); }
 });
+
+// ======================================================================
+//  Power (Zigbee smart plugs)
+// ======================================================================
+const PLUG_STALE_MS = 30 * 6e4;   // same as PLUG_VALID_MINUTES in the backend
+const colorPlug = {};             // plug -> colour
+const powerDraws = {};            // tab -> arguments of its last drawPower()
+const fmtWatts = v => `${num(v, v != null && Math.abs(v) < 100 ? 1 : 0)} W`;
+const fmtKwh = v => `${num(v, 2)} kWh`;
+const fmtCost = v => v == null ? '' : `${num(v, 2)} €`;   // the server applies the price of each day
+const plugStale = p => p.connection === 'offline' || !p.last_reading || Date.now() - new Date(p.last_reading) > PLUG_STALE_MS;
+
+function plugCard(p) {
+  const stale = plugStale(p);
+  const status = stale ? noSignalBadge()
+    : p.state ? `<span class="badge ${p.state === 'ON' ? 'text-bg-success' : 'text-bg-secondary'}">${t(p.state === 'ON' ? 'power.on' : 'power.off')}</span>` : '';
+  const energy = ['today', 'yesterday', 'month'].map(k =>
+    `<div class="col"><div class="text-body-secondary">${t('power.' + k)}</div><div class="fw-semibold tabular">${fmtKwh(p['energy_' + k])}</div><div class="tabular">${fmtCost(p['cost_' + k])}</div></div>`).join('');
+  return `<div class="col"><div class="card h-100 card-room" style="border-top-color:${colorPlug[p.id]}">
+    <div class="card-body d-flex flex-column">
+      <div class="d-flex align-items-center flex-wrap gap-2 fw-semibold"><i class="cil-bolt"></i><span class="text-truncate">${esc(p.name)}</span><span class="ms-auto">${status}</span></div>
+      <div class="temp-large my-2${stale ? ' text-body-secondary' : ''}">${fmtWatts(p.power)}</div>
+      <div class="small text-body-secondary tabular">${num(p.voltage, 0)} V · ${num(p.current, 2)} A</div>
+      <div class="small text-body-secondary">${p.last_reading ? t('last_reading', { h: ago(p.last_reading) }) : t('no_readings')}</div>
+      <div class="row g-2 small mt-auto pt-3">${energy}</div>
+      ${state.has_tariff ? '' : `<a class="small mt-2" href="#settings/tariff">${t('power.set_price')}</a>`}
+    </div></div></div>`;
+}
+
+function renderPlugCards() {
+  $('#pw-cards').innerHTML = state.plugs.map(plugCard).join('');
+  $('#pw-empty').hidden = state.plugs.length > 0;
+  const sel = $('#pw-plug'), current = sel.value;
+  sel.innerHTML = `<option value="">${t('power.all')}</option>` + state.plugs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  sel.value = state.plugs.some(p => p.id === current) ? current : '';
+}
+
+// Dashboard: power of the last 24 hours and consumption of the last 30 days
+async function loadPowerPanel() {
+  const end = Date.now(), dayStart = end - DAY, first = new Date(end - 29 * DAY);
+  first.setHours(0, 0, 0, 0);
+  try {
+    const data = await api('/api/power_readings?' + new URLSearchParams({ since: isoLocal(first) }));
+    const time = data.columns.indexOf('timestamp'), from = isoLocal(new Date(dayStart));
+    drawPower('power', { ...data, rows: data.rows.filter(r => r[time] >= from) },
+      ['chart-power-day', [dayStart, end]], ['chart-energy-month', [first.getTime(), end]]);
+  } catch (err) { toast(err.message); }
+}
+
+async function loadPowerHistory() {
+  const p = paramsRange('#pw-since', '#pw-until');
+  if ($('#pw-plug').value) p.set('sensors', $('#pw-plug').value);
+  $('#pw-download').href = '/api/power_readings.csv?' + p + '&lang=' + lang;
+  try {
+    const data = await api('/api/power_readings?' + p), range = inputRange('#pw-since', '#pw-until', 7);
+    drawPower('powerhistory', data, ['chart-power-history', range], ['chart-energy-history', range]);
+  } catch (err) { toast(err.message); }
+}
+$('#pw-apply').addEventListener('click', loadPowerHistory);
+
+// Energy and cost under each tariff, newest first; with several plugs, one line for each below the total
+async function loadPowerPeriods() {
+  let rows;
+  try { rows = await api('/api/tariffs?lang=' + lang); } catch (err) { return toast(err.message); }
+  const today = dateInput(new Date()), withFee = !!state.include_monthly_fee;
+  document.querySelectorAll('.pw-fee-col').forEach(el => el.hidden = !withFee);
+  $('#pw-cost-head').textContent = t(withFee ? 'power.energy_cost' : 'power.cost');
+  const cells = (r, days) => `<td class="text-end">${days || ''}</td><td class="text-end">${num(r.kwh, 2)}</td>`;
+  $('#pw-periods').innerHTML = rows.length ? rows.reverse().map(r => {
+    const status = r.valid_from > today ? ['secondary', 'power.upcoming'] : !r.valid_until || r.valid_until >= today ? ['success', 'power.in_effect'] : null;
+    const perDay = kwh => r.days ? num(kwh / r.days, 2) : '–';
+    return `<tr class="fw-semibold"><td>${r.name ? `${esc(r.name)} ` : ''}${status ? `<span class="badge text-bg-${status[0]}">${t(status[1])}</span>` : ''}
+        <div class="small fw-normal text-body-secondary">${fmtDay(r.valid_from)} – ${esc(tariffEnd(r))}</div></td>
+      <td class="text-end">${priceText(r.price_kwh)}</td>${cells(r, String(r.days))}<td class="text-end">${perDay(r.kwh)}</td><td class="text-end">${fmtCost(r.cost)}</td>${withFee ? `<td class="text-end">${fmtCost(r.fee)}</td><td class="text-end">${fmtCost(r.total)}</td>` : ''}</tr>`
+      + (r.plugs.length > 1 ? r.plugs.map(p => `<tr class="small text-body-secondary"><td class="ps-4"><span class="point" style="background:${colorPlug[p.id] || '#999'}"></span> ${esc(p.name)}</td>
+        <td></td>${cells(p)}<td class="text-end">${perDay(p.kwh)}</td><td class="text-end">${fmtCost(p.cost)}</td>${withFee ? '<td></td><td></td>' : ''}</tr>`).join('') : '');
+  }).join('') : `<tr><td colspan="${withFee ? 8 : 6}" class="text-body-secondary">${t('power.no_tariffs')}</td></tr>`;
+}
+
+function redrawPower() {
+  const last = powerDraws[currentTab()];
+  if (last) drawPower(currentTab(), ...last);
+}
+
+// A line chart of the power and a bar chart of the energy per day (per month in long ranges), one colour per plug
+function drawPower(tab, data, [powerId, powerRange], [energyId, energyRange]) {
+  powerDraws[tab] = [data, [powerId, powerRange], [energyId, energyRange]];
+  const theme = chartTheme(), col = Object.fromEntries(data.columns.map((c, i) => [c, i]));
+  const style = id => ({ label: nameOf(id), borderColor: colorPlug[id] || '#999', backgroundColor: colorPlug[id] || '#999' });
+  const series = {};
+  for (const r of data.rows) {
+    if (r[col.power] != null) (series[r[col.plug]] ??= []).push({ x: new Date(r[col.timestamp]).getTime(), y: r[col.power], max: r[col.power_max] });
+  }
+  renderChart(powerId, 'line', { datasets: Object.keys(series).map(id => ({
+    ...style(id), data: series[id], borderWidth: 2, borderJoinStyle: 'round', pointRadius: 0, pointHoverRadius: 3,
+  })) }, {
+    parsing: false, normalized: true,
+    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    scales: { x: timeAxis(theme, ...powerRange), y: valueAxis(theme, null, { suggestedMax: 10, ticks: { callback: v => `${num(v, 0)} W` } }) },
+    plugins: {
+      decimation: { enabled: true, algorithm: 'lttb' },
+      legend: { labels: lineLegend(theme) },
+      tooltip: { callbacks: { title: tooltipTimeTitle, label: it => `${it.dataset.label}: ${fmtWatts(it.parsed.y)}`
+        + (it.raw.max > it.parsed.y ? ` (${t('power.peak', { v: fmtWatts(it.raw.max) })})` : '') } },
+      zoom: {
+        limits: { x: { min: powerRange[0], max: powerRange[1], minRange: 15 * 6e4 } },
+        pan: { enabled: true, mode: 'x' }, zoom: zoomGestures('x'),
+      },
+    },
+  });
+
+  const { daily, buckets, labels } = timeBuckets(...energyRange);
+  const totals = {}, costs = {};
+  for (const [day, id, kwh, cost] of data.daily) {
+    const at = new Date(day + 'T12:00:00'), length = daily ? 10 : 7;
+    const i = buckets.findIndex(([a]) => dateInput(new Date(a)).slice(0, length) === dateInput(at).slice(0, length));
+    if (i < 0) continue;
+    (totals[id] ??= buckets.map(() => 0))[i] += kwh;
+    costs[id] ??= buckets.map(() => null);
+    if (cost != null) costs[id][i] += cost;
+  }
+  renderChart(energyId, 'bar', {
+    labels,
+    datasets: Object.keys(totals).map(id => ({ ...style(id), stack: 'energy', data: totals[id], costs: costs[id] })),
+  }, {
+    scales: {
+      x: categoryAxis(theme, { maxRotation: 0, autoSkip: true }),
+      y: valueAxis(theme, null, { stacked: true, suggestedMax: 0.1, ticks: { callback: v => fmtKwh(v) } }),
+    },
+    plugins: {
+      legend: { labels: barLegend(theme) },
+      tooltip: { callbacks: { label: it => `${it.dataset.label}: ${[fmtKwh(it.parsed.y), fmtCost(it.dataset.costs[it.dataIndex])].filter(Boolean).join(' · ')}` } },
+    },
+  });
+}
 
 // ======================================================================
 //  Plant encyclopedia: preloaded species and the user's own, with care notes and ideal ranges
@@ -5149,7 +5503,7 @@ function renderPlantSettings() {
       return `<tr><td class="text-nowrap">${plantPoint(s)} ${esc(s)}</td>
         <td>${plant ? esc(plant.name) : `<span class="text-body-secondary">${t('plant.unassigned_sensor')}</span>`}</td>
         <td>${live?.rssi != null ? `${whole(live.rssi)} dBm` : '–'}</td>
-        <td>${live?.last_reading ? esc(ago(live.last_reading)) : '–'}</td></tr>`;
+        <td>${live?.last_reading ? esc(agoText(live.last_reading)) : '–'}</td></tr>`;
     }).join('')}</tbody></table></div>` : `<p class="text-body-secondary mb-0">${t('plant.none')}</p>`;
 }
 
@@ -5180,19 +5534,59 @@ function renderSignals() {
   }).join('') : `<tr><td colspan="5" class="text-body-secondary">${t('settings.no_sensors')}</td></tr>`;
 }
 
+function renderPlugSignals() {
+  $('#pw-signals').innerHTML = state.plugs.length ? state.plugs.map(p => `<tr>
+      <td class="text-nowrap"><span class="point" style="background:${colorPlug[p.id]}"></span> ${esc(p.name)}
+        <button type="button" class="btn btn-sm btn-ghost-secondary py-0" data-rename-plug="${esc(p.id)}" title="${esc(t('power.rename'))}" aria-label="${esc(t('power.rename'))}"><i class="cil-pencil"></i></button>
+        <div class="small text-body-secondary tabular">${esc(p.id)}</div></td>
+      <td>${plugStale(p) ? noSignalBadge() : `<span class="badge text-bg-success">${t('sensor.connected')}</span>`}</td>
+      <td>${signalIcon(p.linkquality)}</td>
+      <td class="small text-nowrap" title="${esc(fmtDateTime(p.last_reading))}">${p.last_reading ? ago(p.last_reading) : '–'}</td>
+    </tr>`).join('') : `<tr><td colspan="4" class="text-body-secondary">${t('power.empty_help')}</td></tr>`;
+}
+
+// The pencil turns the name into a field: Enter or the button saves, Escape cancels. The live refresh waits while it has the focus.
+$('#pw-signals').addEventListener('click', e => {
+  const b = e.target.closest('[data-rename-plug]');
+  if (!b) return;
+  const plug = state.plugs.find(p => p.id === b.dataset.renamePlug);
+  const form = document.createElement('form');
+  form.className = 'input-group input-group-sm';
+  form.style.minWidth = '14rem';
+  form.innerHTML = `<input class="form-control" maxlength="40" value="${esc(plug.name)}" aria-label="${esc(t('power.rename'))}"><button class="btn btn-primary">${t('save')}</button>`;
+  b.closest('td').replaceChildren(form);
+  const input = form.querySelector('input');
+  input.select();
+  input.addEventListener('keydown', ev => { if (ev.key === 'Escape') renderPlugSignals(); });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    try {
+      await api(`/api/plugs/${encodeURIComponent(plug.id)}`, { method: 'PUT', body: { name: input.value } });
+      input.blur();
+      toast(t('power.renamed'), 'success');
+      await loadState();
+    } catch (err) { toast(err.message); }
+  });
+});
+
+// The log holds the outages of every Zigbee device: each space lists its own
 async function loadOutages() {
-  const outages = await api('/api/outages');
-  $('#a-outages').innerHTML = outages.length ? outages.map(c => {
+  const outages = await api('/api/outages?limit=1000'), plugs = new Set(state.plugs.map(p => p.id));
+  renderOutages('#a-outages', outages.filter(c => !plugs.has(c.sensor)));
+  renderOutages('#pw-outages', outages.filter(c => plugs.has(c.sensor)));
+}
+function renderOutages(table, outages) {
+  $(table).innerHTML = outages.length ? outages.map(c => {
     const start_at = c.last_reading || c.since;
     return `<tr>
-      <td class="text-nowrap">${point(c.sensor)} ${esc(nameOf(c.sensor))}</td>
+      <td class="text-nowrap"><span class="point" style="background:${colorPlug[c.sensor] || colorDe[c.sensor] || '#999'}"></span> ${esc(nameOf(c.sensor))}</td>
       <td class="small text-nowrap tabular">${esc(fmtDateTime(c.last_reading)) || '–'}</td>
       <td class="small text-nowrap tabular">${esc(fmtDateTime(c.since))}</td>
       <td class="small text-nowrap tabular">${c.until ? esc(fmtDateTime(c.until)) : `<span class="text-danger">${t('sensor.continues')}</span>`}</td>
       <td class="small text-nowrap">${duration(start_at, c.until)}</td>
     </tr>`;
   }).join('') : `<tr><td colspan="5" class="text-body-secondary">${t('sensor.no_outages')}</td></tr>`;
-  paginateTable('#a-outages');
+  paginateTable(table);
 }
 
 async function loadHome() {
@@ -5364,6 +5758,7 @@ $('#h-delete').addEventListener('click', async () => {
 function renderSensorSettings() {
   renderSignals();
   renderPlantSettings();
+  renderPlugSignals();
   loadOutages().catch(() => {});
 }
 
@@ -5395,6 +5790,8 @@ function renderSettings() {
       </select>` : ''}
       <button class="btn btn-sm btn-ghost-danger" data-delete-manual="${esc(s.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>
     </li>`).join('') : `<li class="list-group-item small text-body-secondary">${t('manual.none')}</li>`;
+  clearTariffForm();
+  loadTariffs().catch(err => toast(err.message));
   $('#a-interval').value = state.interval_minutes;
   $('#a-live').value = state.live_seconds;
   $('#a-move-in').value = state.move_in_date || '';
@@ -5482,14 +5879,7 @@ $('#a-rooms').addEventListener('click', async e => {
 });
 $('#a-search').addEventListener('keydown', e => { if (e.key === 'Enter') searchPlace(); });
 
-$('#a-save').addEventListener('click', async () => {
-  const rooms = {};
-  document.querySelectorAll('#a-rooms input').forEach(i => { if (i.value.trim()) rooms[i.dataset.id] = i.value.trim(); });
-  const body = { rooms, interval_minutes: Number($('#a-interval').value), live_seconds: Number($('#a-live').value),
-                 humidity_ref: { min: Number($('#a-hum-min').value), max: Number($('#a-hum-max').value) },
-                 temp_ref: { min: Number($('#a-temp-min').value), max: Number($('#a-temp-max').value) },
-                 move_in_date: $('#a-move-in').value };
-  if (pendingPlace) body.place = pendingPlace;
+async function saveSettings(body) {
   if (!await confirm(t('conf.settings'))) return;
   try {
     await api('/api/config', { method: 'PUT', body });
@@ -5499,6 +5889,82 @@ $('#a-save').addEventListener('click', async () => {
     toast(t('settings.saved'), 'success');
     redrawCharts();
     if (body.place) setTimeout(() => loadState().catch(() => {}), 3000);
+  } catch (err) { toast(err.message); }
+}
+$('#a-save').addEventListener('click', () =>
+  saveSettings({ interval_minutes: Number($('#a-interval').value), live_seconds: Number($('#a-live').value) }));
+$('#c-save').addEventListener('click', () => {
+  const rooms = {};
+  document.querySelectorAll('#a-rooms input').forEach(i => { if (i.value.trim()) rooms[i.dataset.id] = i.value.trim(); });
+  saveSettings({ rooms, move_in_date: $('#a-move-in').value,
+                 humidity_ref: { min: Number($('#a-hum-min').value), max: Number($('#a-hum-max').value) },
+                 temp_ref: { min: Number($('#a-temp-min').value), max: Number($('#a-temp-max').value) },
+                 ...(pendingPlace ? { place: pendingPlace } : {}) });
+});
+
+// ---------- electricity tariff: prices with the date from which each one holds ----------
+let tariffs = [];
+const fmtDay = day => day ? fmtDate(new Date(day + 'T12:00:00')) : '';
+const tariffEnd = r => r.valid_until ? fmtDay(r.valid_until) : t('power.until_change');
+const priceText = v => num(v, 4);
+
+async function loadTariffs() {
+  const [rows, cfg] = await Promise.all([api('/api/tariffs?lang=' + lang), api('/api/config')]);
+  tariffs = rows;
+  $('#pw-include-fee').checked = !!cfg.include_monthly_fee;
+  $('#pw-tariffs').innerHTML = tariffs.length ? [...tariffs].reverse().map(r => `<tr>
+      <td class="text-nowrap">${fmtDay(r.valid_from)}</td><td class="text-nowrap">${esc(tariffEnd(r))}</td>
+      <td class="text-end">${priceText(r.price_kwh)}</td><td class="text-end">${num(r.monthly_fee, 2)}</td><td class="note">${esc(r.name)}</td>
+      <td class="text-end text-nowrap">
+        <button type="button" class="btn btn-sm btn-ghost-secondary" data-edit-tariff="${esc(r.id)}" title="${esc(t('edit'))}" aria-label="${esc(t('edit'))}"><i class="cil-pencil"></i></button>
+        <button type="button" class="btn btn-sm btn-ghost-danger" data-delete-tariff="${esc(r.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button></td>
+    </tr>`).join('') : `<tr><td colspan="6" class="text-body-secondary">${t('power.no_tariffs')}</td></tr>`;
+}
+
+function fillTariffForm(r) {
+  $('#pw-tariff-id').value = r?.id || '';
+  $('#pw-from').value = r?.valid_from || dateInput(new Date());
+  $('#pw-price').value = r?.price_kwh ?? '';
+  $('#pw-fee').value = r?.monthly_fee ?? '';
+  $('#pw-tariff-name').value = r?.name || '';
+  $('#pw-tariff-save').textContent = t(r ? 'save' : 'power.add_price');
+  $('#pw-tariff-cancel').hidden = !r;
+}
+const clearTariffForm = () => fillTariffForm(null);
+$('#pw-tariff-cancel').addEventListener('click', clearTariffForm);
+
+async function tariffChanged(message) {
+  clearTariffForm();
+  toast(t(message), 'success');
+  await Promise.all([loadTariffs(), loadState()]);
+}
+$('#pw-include-fee').addEventListener('change', async e => {
+  const input = e.target, checked = input.checked;
+  input.disabled = true;
+  try {
+    await api('/api/config', { method: 'PUT', body: { include_monthly_fee: checked } });
+    toast(t('saved'), 'success');
+    await loadState();
+  } catch (err) { input.checked = !checked; toast(err.message); }
+  finally { input.disabled = false; }
+});
+$('#pw-price-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('#pw-tariff-id').value;
+  const body = { valid_from: $('#pw-from').value, price_kwh: $('#pw-price').value, monthly_fee: $('#pw-fee').value, name: $('#pw-tariff-name').value };
+  try {
+    await api(id ? `/api/tariffs/${encodeURIComponent(id)}` : '/api/tariffs', { method: id ? 'PUT' : 'POST', body });
+    await tariffChanged('saved');
+  } catch (err) { toast(err.message); }
+});
+$('#pw-tariffs').addEventListener('click', async e => {
+  const find = key => tariffs.find(r => r.id === e.target.closest(`[data-${key}-tariff]`)?.dataset[key + 'Tariff']);
+  const edited = find('edit'), deleted = find('delete');
+  if (edited) return fillTariffForm(edited);
+  if (!deleted || !await confirm(t('power.confirm_delete_tariff'), { detail: `${fmtDay(deleted.valid_from)} · ${priceText(deleted.price_kwh)} €/kWh`, danger: true })) return;
+  try {
+    await api(`/api/tariffs/${encodeURIComponent(deleted.id)}`, { method: 'DELETE' });
+    await tariffChanged('deleted');
   } catch (err) { toast(err.message); }
 });
 
@@ -5563,6 +6029,9 @@ async function refresh() {
   if (tab === 'thermostats') loadThermostats();
   if (tab === 'temperatures') loadTemperatures();
   if (tab === 'planthistory') loadPlants();
+  if (tab === 'power') loadPowerPanel();
+  if (tab === 'powerhistory') loadPowerHistory();
+  if (tab === 'powerperiods') loadPowerPeriods();
 }
 
 (async () => {
@@ -5577,15 +6046,18 @@ async function refresh() {
   $('#tm-since').value = dateInput(new Date(Date.now() - 29 * DAY));
   $('#pl-until').value = dateInput(new Date());
   $('#pl-since').value = dateInput(new Date(Date.now() - 6 * DAY));
+  $('#pw-until').value = dateInput(new Date());
+  $('#pw-since').value = dateInput(new Date(Date.now() - 6 * DAY));
   $('#en-until').value = dateInput(new Date());
   $('#en-since').value = `${new Date().getFullYear()}-01-01`;
   try { await loadState(); } catch (err) { toast(err.message); }
-  if (!location.hash && readSpace() === 'plants') history.replaceState(null, '', '#plants');   // reopen where it was left
+  if (!location.hash && readSpace() !== 'home') history.replaceState(null, '', '#' + SPACES[readSpace()].tabs[0]);   // reopen where it was left
   showTab();
   scheduleLive();
   setInterval(() => { if (!document.hidden) updateLiveTimes(); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLiveTimes(); });
   setInterval(() => { if (!document.hidden && currentTab() === 'panel') loadPanelChart().catch(() => {}); }, 5 * 60000);
+  setInterval(() => { if (!document.hidden && currentTab() === 'power') loadPowerPanel(); }, 5 * 60000);
 })();
 </script>
 </body>

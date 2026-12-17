@@ -25,8 +25,10 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Supports manual sensors for rooms without a Zigbee sensor.
 - Logs Xiaomi Mi Flora plant sensors over Bluetooth (soil moisture, light, fertility, soil temperature) in a dashboard of their own, with an ideal range per plant and a warning when it needs water or fertiliser.
 - Has a separate Plants space (picked next to the title in the sidebar) with its own dashboard, history and encyclopedia of preloaded and custom species (care notes and ideal ranges). Each plant has a name, a species, a Mi Flora sensor and a location (a room or outdoors); its warnings and tooltips compare the soil readings and the air of that room with the ranges of its species.
+- Has a separate Electricity space for Zigbee smart plugs that measure consumption: current power, voltage and current, kWh of today, yesterday and this month and the history of power and daily consumption. Each price per kWh, with its fixed monthly fee (Settings → Tariff), holds from its date until the next one, so a price change doesn't alter past costs, and Periods adds up the energy and cost of each tariff. The fixed fee is left out unless it is turned on in the same section.
 - Tracks heating, hot water and cold water meter readings, with billing periods and consumption calculation. Hot water is rated against the Warmwasserspiegel; cold water is only counted.
-- Exports temperatures, windows, thermostats and consumption to CSV.
+- Exports temperatures, windows, thermostats, consumption and electricity to CSV.
+- Each space (home climate, plants, electricity) has its own settings and sensor list; only the General section is shared.
 - Available in Spanish, English and German; the language is picked from the browser.
 - Password-protected.
 
@@ -165,7 +167,7 @@ If nothing arrives, set `PUBLISH_ALL=true` and `LOG_LEVEL=DEBUG` for `theengs` i
 3. In the dashboard, open **Settings → Notifications**, paste the token and press **Detect chat** (or type the chat ID).
 4. Press **Send test**, choose what to be notified about, turn the notifications on and save.
 
-Humidity and temperature use the recommended ranges of **Settings → General**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
+Humidity and temperature use the recommended ranges of **Settings → Rooms and climate**. A room is notified once, after 15 minutes out of range, and again only after it has returned to the range.
 
 There are separate notifications for sensor problems in rooms and plants, all off by default:
 
@@ -183,7 +185,7 @@ Everything the dashboard generates lives in `data/`:
 
 | File             | Contents                                                     |
 |------------------|--------------------------------------------------------------|
-| `climate.db`     | SQLite database with readings, windows, thermostats, meters and plant readings |
+| `climate.db`     | SQLite database with readings, windows, thermostats, meters, plant readings and smart plug readings |
 | `config.json`    | Location, room names, interval and ranges                    |
 | `telegram.json`  | Telegram bot token, chats and events to notify (keep it private) |
 | `climate_alerts.json` | Rooms already notified as out of range                   |

@@ -7,6 +7,7 @@
 - CSV files are generated when downloaded.
 - Serves the dashboard web UI.
 """
+import calendar
 import csv
 import glob
 import hashlib
@@ -24,7 +25,7 @@ import urllib.request
 import uuid
 import zipfile
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import paho.mqtt.client as mqtt
 from flask import Flask, Response, abort, jsonify, redirect, request, send_from_directory, session
@@ -55,6 +56,12 @@ PLANT_COLS = ["timestamp", "sensor", "moisture", "light", "conductivity", "tempe
 # Theengs Decoder key mapped to our column. Each BLE advertisement carries only some of them.
 PLANT_KEYS = {"moi": "moisture", "lux": "light", "fer": "conductivity", "tempc": "temperature", "batt": "battery", "rssi": "rssi"}
 PLANT_MEASURES = ("moisture", "light", "conductivity", "temperature")   # battery and rssi don't count as a reading
+# Smart plugs (Zigbee). power is the mean and power_max the peak of the reports received since the previous row;
+# energy_today is the plug's own counter (kWh), which goes back to 0 every day.
+PLUG_COLS = ["timestamp", "plug", "power", "power_max", "voltage", "current", "energy_today", "state", "linkquality",
+             "last_reading"]
+PLUG_KEYS = ("power", "voltage", "current", "energy_today", "energy_yesterday", "energy_month", "state", "linkquality")
+PLUG_VALID_MINUTES = 30   # they are mains powered and report often, so silence means trouble sooner than in a battery sensor
 PLANT_MODELS = ("HHCCJCY01",)   # Xiaomi Flower Care / Mi Flora ("HHCCJCY01HHCC" in Theengs)
 # Ideal soil ranges used when a plant has no species; generic values for common houseplants
 PLANT_REF_DEFAULT = {"moisture": {"min": 15, "max": 60}, "light": {"min": 500, "max": 30000},
@@ -71,7 +78,7 @@ PLANT_RANGE_COLS = [f"{m}_{b}" for m in SPECIES_REF_DEFAULT for b in ("min", "ma
 SPECIES_COLS = ["id", "name", "scientific_name", "notes"] + PLANT_RANGE_COLS
 # A plant: its name, its species, the Mi Flora sensor that measures it (optional, one plant per sensor) and where
 # it stands: a room sensor id, OUTDOOR or '' (unknown)
-PLANT_ENTITY_COLS = ["id", "name", "species", "sensor", "location"]
+PLANT_ENTITY_COLS = ["id", "name", "species", "sensor", "location", "sensor_since"]
 OUTDOOR = "outdoor"
 # An older reading is not stored: the sensor is not transmitting. Same as availability.passive.timeout in Zigbee2MQTT.
 VALID_READING_MINUTES = 120
@@ -81,6 +88,8 @@ DEFAULT_CONFIG = {
                   "names": {"es": "Wiesbaden, Hessen, Alemania", "en": "Wiesbaden, Hesse, Germany",
                               "de": "Wiesbaden, Hessen, Deutschland"}},
     "rooms": {},
+    "include_monthly_fee": False,   # adds the fixed fee of the tariff to the electricity costs of Periods
+    "plug_names": {},   # IEEE address of a smart plug -> name given in the dashboard (otherwise the one in Zigbee2MQTT)
     "interval_minutes": 5,
     "live_seconds": 10,    # how often the browser checks for new data (does not affect what is stored)
     "manual_sensors": [],   # ids of sensors whose records are entered by hand (e.g. "manual_1a2b3c4d")
@@ -162,6 +171,8 @@ REF_LIMITS = {"humidity_ref": (0, 100, "err.humidity_ref"), "temp_ref": (-10, 40
 lock = threading.RLock()
 latest = {}           # friendly_name -> latest reading
 plants_latest = {}    # Mi Flora id: {column: (value, time received)} (Theengs publishes partial advertisements)
+plugs_latest = {}     # friendly_name -> latest report of a smart plug
+plug_samples = {}     # friendly_name -> watts reported since the last stored row
 ieee_by_name = {}   # friendly_name -> ieee_address
 sensor_connection = {}   # ieee_address -> "online" / "offline" (Zigbee2MQTT availability)
 pending_connection = {}  # friendly_name -> state received before its IEEE address is known
@@ -255,6 +266,7 @@ def read_config():
     return cfg
 
 
+PLUG_NAME = {"es": "Punto de medición", "en": "Metering point", "de": "Messpunkt"}
 OUTDOOR_NAME = {"es": "Afuera", "en": "Outdoors", "de": "Außen"}
 LANGS = ("es", "en", "de")
 
@@ -351,6 +363,10 @@ def on_message(client, userdata, msg):
             for name in list(latest):
                 if name not in ieee_by_name:
                     del latest[name]
+            for name in list(plugs_latest):
+                if name not in ieee_by_name:
+                    del plugs_latest[name]
+                    plug_samples.pop(name, None)
             pending = dict(pending_connection)
             pending_connection.clear()
         for name, state in pending.items():
@@ -358,7 +374,12 @@ def on_message(client, userdata, msg):
         close_outages_of_removed()
         return
     name = msg.topic[len(BASE_TOPIC) + 1:]
-    if name == "bridge" or not isinstance(data, dict) or "temperature" not in data:
+    if name == "bridge" or not isinstance(data, dict):
+        return
+    if isinstance(data.get("power"), (int, float)):
+        on_plug_message(name, data)
+        return
+    if "temperature" not in data:
         return
     with lock:
         if ieee_by_name and name not in ieee_by_name:
@@ -371,6 +392,26 @@ def on_message(client, userdata, msg):
             "last_reading": reading_time(data),
         }
     mark_changed()
+
+
+def on_plug_message(name, data):
+    """Keeps the latest report of a smart plug and its power, to store the mean and the peak of the interval."""
+    values = {k: data.get(k) for k in PLUG_KEYS}
+    with lock:
+        if ieee_by_name and name not in ieee_by_name:
+            return  # old message from a renamed/removed device
+        previous = plugs_latest.get(name, {})
+        plugs_latest[name] = {**values, "last_reading": reading_time(data)}
+        plug_samples.setdefault(name, []).append(values["power"])
+    # Plugs report every few seconds: the browser is only told when something other than the signal changed
+    if any(previous.get(k) != v for k, v in values.items() if k != "linkquality"):
+        mark_changed()
+
+
+def current_plugs():
+    """Latest report of each plug keyed by IEEE address."""
+    with lock:
+        return {ieee_by_name.get(n, n): dict(v) for n, v in plugs_latest.items()}
 
 
 def current_readings():
@@ -531,6 +572,16 @@ CREATE TABLE IF NOT EXISTS plant_readings (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS plant_readings_by_sensor ON plant_readings (sensor, timestamp);
 
+-- Newest value of each measurement of a Mi Flora and when it arrived: they come in separate advertisements, so the
+-- time of a plant_readings row is not the time of each value. Reloaded when the dashboard starts.
+CREATE TABLE IF NOT EXISTS plant_latest (
+    sensor    TEXT NOT NULL,
+    measure   TEXT NOT NULL,
+    value     REAL NOT NULL,
+    received  TEXT NOT NULL,
+    PRIMARY KEY (sensor, measure)
+) WITHOUT ROWID;
+
 -- Plant encyclopedia: species created by the user, with care notes and ideal ranges (preloaded ones: species.py)
 CREATE TABLE IF NOT EXISTS plant_species (
     id                TEXT PRIMARY KEY,
@@ -551,15 +602,41 @@ CREATE TABLE IF NOT EXISTS plant_species (
     air_humidity_max     REAL NOT NULL
 );
 -- Plants: name, species (plant_species id or a preloaded one, '' = none), Mi Flora sensor ('' = none) and
--- location (room sensor id, 'outdoor' or '' = unknown). The readings stay in plant_readings by sensor.
+-- location (room sensor id, 'outdoor' or '' = unknown). The readings stay in plant_readings by sensor;
+-- those before sensor_since belong to whatever the sensor measured before this plant ('' = all are its own).
 CREATE TABLE IF NOT EXISTS plants (
     id        TEXT PRIMARY KEY,
     name      TEXT NOT NULL,
     species   TEXT NOT NULL DEFAULT '',
     sensor    TEXT NOT NULL DEFAULT '',
-    location  TEXT NOT NULL DEFAULT ''
+    location  TEXT NOT NULL DEFAULT '',
+    sensor_since TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS plants_by_sensor ON plants (sensor) WHERE sensor != '';
+
+-- Smart plugs: mean and peak power (W) since the previous row, voltage (V), current (A) and the plug's daily counter (kWh)
+CREATE TABLE IF NOT EXISTS power_readings (
+    timestamp     TEXT NOT NULL,
+    plug          TEXT NOT NULL,
+    power         REAL,
+    power_max     REAL,
+    voltage       REAL,
+    current       REAL,
+    energy_today  REAL,
+    state         TEXT,
+    linkquality   INTEGER,
+    last_reading  TEXT NOT NULL,
+    PRIMARY KEY (timestamp, plug)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS power_readings_by_plug ON power_readings (plug, timestamp);
+-- Electricity tariff: each price holds from its date (YYYY-MM-DD) until the next one, so a change leaves the past as it was
+CREATE TABLE IF NOT EXISTS tariffs (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL DEFAULT '',
+    valid_from  TEXT NOT NULL UNIQUE,
+    price_kwh   REAL NOT NULL,
+    monthly_fee REAL NOT NULL DEFAULT 0   -- fixed fee of the contract (Grundpreis), in € per month
+);
 
 -- Daily mean outdoor temperature (Open-Meteo): splits consumption between readings according to the cold.
 -- Can be downloaded again; depends on the configured place and is deleted if it changes.
@@ -621,6 +698,7 @@ def migrate_csv():
 # Columns from a previous version (period start per meter and closing per reading), replaced by
 # the 'periods' and 'period_closings' tables. Kept so that existing databases remain valid.
 ADDED_COLUMNS = [
+    ("plants", "sensor_since", "TEXT NOT NULL DEFAULT ''"),
     ("meters", "period_start", "TEXT NOT NULL DEFAULT ''"),
     ("meter_readings", "closing_value", "REAL"),
     # 'heating' (Heizkostenverteiler: goes back to 0 each period), 'hot_water' (Warmwasserzähler) or
@@ -628,6 +706,7 @@ ADDED_COLUMNS = [
     ("meters", "kind", "TEXT NOT NULL DEFAULT 'heating'"),
     ("period_bills", "price_kwh", "REAL"),
     ("period_bills", "paid", "REAL"),
+    ("tariffs", "monthly_fee", "REAL NOT NULL DEFAULT 0"),
 ]
 WATER_KINDS = ("hot_water", "cold_water")
 METER_KINDS = ("heating",) + WATER_KINDS
@@ -745,6 +824,34 @@ def init_db():
 
 # ---------- periodic saving ----------
 
+def restore_plants_latest():
+    """Recovers the newest plant values after a restart, except those from before the current plant had the sensor."""
+    with connection() as conn:
+        rows = conn.execute("SELECT l.* FROM plant_latest l LEFT JOIN plants p ON p.sensor = l.sensor "
+                            "WHERE l.received >= COALESCE(p.sensor_since, '')").fetchall()
+    with lock:
+        for r in rows:
+            value = r["value"] if r["measure"] in ("moisture", "temperature") else int(r["value"])
+            plants_latest.setdefault(r["sensor"], {}).setdefault(r["measure"], (value, r["received"]))
+
+
+def plug_rows(date, states):
+    """One row per plug that is reporting, with the mean and the peak power since the previous call."""
+    limit = (date - timedelta(minutes=PLUG_VALID_MINUTES)).isoformat(timespec="seconds")
+    with lock:
+        samples = {ieee_by_name.get(n, n): v for n, v in plug_samples.items()}
+        plug_samples.clear()
+        plugs = current_plugs()
+    rows = []
+    for plug, v in sorted(plugs.items()):
+        if v["last_reading"] < limit or states.get(plug) == "offline":
+            continue
+        watts = samples.get(plug) or [v["power"]]
+        rows.append({**{c: v.get(c) for c in PLUG_COLS}, "timestamp": date.isoformat(timespec="seconds"), "plug": plug,
+                     "power": round(sum(watts) / len(watts), 2), "power_max": max(watts)})
+    return rows
+
+
 def save_readings(date=None):
     date = date or datetime.now()
     limit = (date - timedelta(minutes=VALID_READING_MINUTES)).isoformat(timespec="seconds")
@@ -762,7 +869,11 @@ def save_readings(date=None):
                       "linkquality": None, "last_reading": a["time"]})
     plant_rows = [{**dict.fromkeys(PLANT_COLS), **v, "timestamp": date.isoformat(timespec="seconds"), "sensor": p}
                   for p, v in sorted(plant_snapshot(limit).items())]
-    if not rows and not plant_rows:
+    with lock:
+        latest = [(p, col, value, received) for p, fields in plants_latest.items()
+                  for col, (value, received) in fields.items()]
+    power_rows = plug_rows(date, states)
+    if not rows and not plant_rows and not power_rows:
         print("No readings yet, nothing to store", flush=True)
         return 0
     with connection() as conn:
@@ -770,8 +881,12 @@ def save_readings(date=None):
                         f"VALUES ({', '.join(':' + c for c in TEMP_COLS)})", rows)
         conn.executemany(f"INSERT OR REPLACE INTO plant_readings ({', '.join(PLANT_COLS)}) "
                         f"VALUES ({', '.join(':' + c for c in PLANT_COLS)})", plant_rows)
-    print(f"{len(rows)} readings and {len(plant_rows)} plant readings stored", flush=True)
-    return len(rows) + len(plant_rows)
+        conn.executemany("INSERT OR REPLACE INTO plant_latest (sensor, measure, value, received) VALUES (?, ?, ?, ?)",
+                         latest)
+        conn.executemany(f"INSERT OR REPLACE INTO power_readings ({', '.join(PLUG_COLS)}) "
+                         f"VALUES ({', '.join(':' + c for c in PLUG_COLS)})", power_rows)
+    print(f"{len(rows)} readings, {len(plant_rows)} plant readings and {len(power_rows)} plug readings stored", flush=True)
+    return len(rows) + len(plant_rows) + len(power_rows)
 
 
 def read_instantly(iso_date):
@@ -827,7 +942,7 @@ def check_sensor_alerts(alerts, cfg, started, downtime):
 
 
 def alert_loop():
-    """Checks every minute whether a room left the recommended ranges (Settings -> General) or a sensor is failing."""
+    """Checks every minute whether a room left the recommended ranges (Settings -> Rooms and climate) or a sensor is failing."""
     alerts, sensor_alerts = telegram_notify.ClimateAlerts(), telegram_notify.SensorAlerts()
     started = now()
     with connection() as conn:
@@ -1100,9 +1215,13 @@ def read_plant_entities():
 
 
 def plant_names_by_sensor():
-    """Sensor -> name of the plant it is assigned to; a sensor without a plant gets a generic name."""
-    names = {p["sensor"]: p["name"] for p in read_plant_entities() if p["sensor"]}
-    return lambda sensor: names.get(sensor) or f"Mi Flora {sensor[-4:]}"
+    """(sensor, timestamp) -> name of the plant it measured; a reading without a current plant gets a generic name."""
+    plants = {p["sensor"]: p for p in read_plant_entities() if p["sensor"]}
+
+    def name(sensor, timestamp):
+        p = plants.get(sensor)
+        return p["name"] if p and timestamp >= p["sensor_since"] else f"Mi Flora {sensor[-4:]}"
+    return name
 
 
 def known_plant_sensors(live):
@@ -1120,6 +1239,9 @@ def current_plants(entities, species, air):
     limit = (datetime.now() - timedelta(minutes=VALID_READING_MINUTES)).isoformat(timespec="seconds")
     live = plant_snapshot(limit)
     assigned = {p["sensor"] for p in entities if p["sensor"]}
+    since = {p["sensor"]: p["sensor_since"] for p in entities if p["sensor"]}
+    with lock:
+        latest = {s: dict(fields) for s, fields in plants_latest.items()}
     missing = assigned - set(live)
     with connection() as conn:
         if missing:
@@ -1127,17 +1249,24 @@ def current_plants(entities, species, air):
             sql = f"""SELECT l.* FROM plant_readings l JOIN (SELECT sensor, MAX(timestamp) AS m FROM plant_readings
                       WHERE sensor IN ({marks}) GROUP BY sensor) u ON l.sensor = u.sensor AND l.timestamp = u.m"""
             for r in conn.execute(sql, sorted(missing)):
+                if r["timestamp"] < since[r["sensor"]]:
+                    continue   # measured before this plant had the sensor
                 live[r["sensor"]] = {c: r[c] for c in PLANT_COLS[2:]}
         # Each advertisement carries a single value and the reception is patchy, so a row (or the live snapshot)
         # often lacks some measures. Those show the newest stored value of that measure instead of being empty.
+        # 'times' tells when each shown value arrived.
         for sensor, values in live.items():
-            gaps = [m for m in PLANT_MEASURES if values.get(m) is None]
-            if not gaps:
-                continue
-            sql = "SELECT " + ", ".join(f"(SELECT {m} FROM plant_readings WHERE sensor = :s AND {m} IS NOT NULL "
-                                        f"ORDER BY timestamp DESC LIMIT 1) AS {m}" for m in gaps)
-            row = conn.execute(sql, {"s": sensor}).fetchone()
-            values.update({m: row[m] for m in gaps if row[m] is not None})
+            values["times"] = times = {}
+            for m, (value, received) in latest.get(sensor, {}).items():
+                if m in PLANT_MEASURES and received >= since.get(sensor, ""):
+                    values[m], times[m] = value, received
+            # Stored before plant_latest existed: the row only tells the latest moment the value can be from
+            for m in (m for m in PLANT_MEASURES if m not in times):
+                row = conn.execute(f"SELECT {m} AS value, MIN(timestamp, COALESCE(last_reading, timestamp)) AS received "
+                                   f"FROM plant_readings WHERE sensor = ? AND {m} IS NOT NULL AND timestamp >= ? "
+                                   "ORDER BY timestamp DESC LIMIT 1", (sensor, since.get(sensor, ""))).fetchone()
+                if row:
+                    values[m], times[m] = row["value"], row["received"]
     species = {s["id"]: s for s in species}
     defaults = json.loads(json.dumps(SPECIES_REF_DEFAULT))
     out = []
@@ -1152,8 +1281,12 @@ def current_plants(entities, species, air):
     return out
 
 
-def read_plants(since, until, sensors):
+def read_plants(since, until, sensors, own_only=False):
+    """Stored plant readings. own_only leaves out the ones from before the current plant had the sensor."""
     cond, params = [], []
+    if own_only:
+        cond.append("NOT EXISTS (SELECT 1 FROM plants p WHERE p.sensor = plant_readings.sensor "
+                    "AND plant_readings.timestamp < p.sensor_since)")
     if since:
         cond.append("timestamp >= ?")
         params.append(since)
@@ -1217,7 +1350,133 @@ def plant_entity_data(data, id_):
     location = str(data.get("location") or "")
     if location and location != OUTDOOR and location not in rooms:
         abort(400, "err.not_found")
-    return {"id": id_, "name": name, "species": species, "sensor": sensor, "location": location}
+    previous = next((p for p in read_plant_entities() if p["id"] == id_), None)
+    if previous and previous["sensor"] == sensor:
+        sensor_since = previous["sensor_since"]
+    else:
+        sensor_since = now() if sensor else ""
+    return {"id": id_, "name": name, "species": species, "sensor": sensor, "location": location,
+            "sensor_since": sensor_since}
+
+
+def forget_previous_values(row):
+    """Drops the values a sensor sent before it was assigned to this plant, so they are not shown as its own."""
+    with lock:
+        fields = plants_latest.get(row["sensor"], {})
+        for col in [c for c, (_, received) in fields.items() if received < row["sensor_since"]]:
+            del fields[col]
+
+
+def known_plugs():
+    """Every plug heard now or stored in the history."""
+    with connection() as conn:
+        stored = {r[0] for r in conn.execute("SELECT DISTINCT plug FROM power_readings")}
+    return stored | set(current_plugs())
+
+
+def plug_names(lang="es"):
+    """IEEE address -> name given in the dashboard or in Zigbee2MQTT; an unpaired one without it gets a generic name."""
+    own = read_config()["plug_names"]
+    with lock:
+        names = {ieee: name for name, ieee in ieee_by_name.items()}
+    return {p: own.get(p) or names.get(p) or f"{PLUG_NAME[lang]} {p[-4:]}" for p in known_plugs()}
+
+
+def read_tariffs():
+    """Prices by date, each with its last day (None in the last one)."""
+    with connection() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM tariffs ORDER BY valid_from")]
+    for r, following in zip(rows, rows[1:] + [None]):
+        r["valid_until"] = following and (date.fromisoformat(following["valid_from"]) - timedelta(days=1)).isoformat()
+    return rows
+
+
+def price_on(tariffs, day):
+    """€/kWh in effect on a day, None before the first tariff."""
+    return next((r["price_kwh"] for r in reversed(tariffs) if r["valid_from"] <= day), None)
+
+
+def cost_of(kwh, price):
+    return None if kwh is None or price is None else round(kwh * price, 4)
+
+
+def fee_of(monthly_fee, start, days):
+    """Share of the fixed fee for some days from a date: each day costs the fee divided by the days of its month."""
+    dates = (start + timedelta(days=i) for i in range(days))
+    return round(sum(monthly_fee / calendar.monthrange(d.year, d.month)[1] for d in dates), 4)
+
+
+def month_cost(plug, kwh, tariffs, today):
+    """Cost of the plug's monthly counter. If the price changed during the month, the counter is shared out among the
+    prices like the energy stored each day."""
+    start = today[:8] + "01"
+    prices = {price_on(tariffs, start)} | {r["price_kwh"] for r in tariffs if start < r["valid_from"] <= today}
+    if len(prices) > 1 and kwh:
+        days = [(day_kwh, cost_of(day_kwh, price_on(tariffs, day)) or 0)
+                for day, _, day_kwh in daily_energy(start, "", {plug})]
+        stored = sum(d[0] for d in days)
+        if stored:
+            return round(kwh * sum(d[1] for d in days) / stored, 4)
+    return cost_of(kwh, price_on(tariffs, today))
+
+
+def plug_states():
+    """One entry per plug for the dashboard. One not heard since the restart shows its last stored row."""
+    live = current_plugs()
+    with lock:
+        states = dict(sensor_connection)
+    tariffs, today = read_tariffs(), date.today().isoformat()
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    out = []
+    with connection() as conn:
+        for plug, name in plug_names(requested_lang()).items():
+            values = live.get(plug)
+            if values is None:
+                row = conn.execute("SELECT * FROM power_readings WHERE plug = ? ORDER BY timestamp DESC LIMIT 1",
+                                   (plug,)).fetchone()
+                values = {k: row[k] for k in PLUG_COLS[2:]} if row else {}
+            costs = {"cost_today": cost_of(values.get("energy_today"), price_on(tariffs, today)),
+                     "cost_yesterday": cost_of(values.get("energy_yesterday"), price_on(tariffs, yesterday)),
+                     "cost_month": month_cost(plug, values.get("energy_month"), tariffs, today)}
+            out.append({**values, **costs, "id": plug, "name": name, "connection": states.get(plug)})
+    return sorted(out, key=lambda p: p["name"].lower())
+
+
+def power_filters(since, until, plugs, column):
+    """WHERE clause shared by the power queries, over the given time column."""
+    cond, params = ["1 = 1"], []
+    if since:
+        cond.append(f"{column} >= ?")
+        params.append(since)
+    if until:
+        cond.append(f"{column} <= ?")
+        params.append(until)
+    if plugs:
+        cond.append(f"plug IN ({', '.join('?' * len(plugs))})")
+        params.extend(sorted(plugs))
+    return " AND ".join(cond), params
+
+
+def read_power(since, until, plugs):
+    where, params = power_filters(since, until, plugs, "timestamp")
+    with connection() as conn:
+        return [dict(r) for r in conn.execute(f"SELECT {', '.join(PLUG_COLS)} FROM power_readings WHERE {where} "
+                                              "ORDER BY timestamp, plug", params)]
+
+
+def daily_energy(since, until, plugs):
+    """[day, plug, kWh] from the increments of the plug's daily counter. A lower value means that it went back to 0, so
+    it doesn't matter at what time the plug starts its day. The first row of a plug has nothing to be compared with."""
+    where, params = power_filters(since, until, plugs, "last_reading")
+    sql = f"""SELECT substr(last_reading, 1, 10) AS day, plug,
+                     SUM(CASE WHEN previous IS NULL THEN 0 WHEN energy_today >= previous THEN energy_today - previous
+                              ELSE energy_today END) AS kwh
+              FROM (SELECT plug, last_reading, energy_today,
+                           LAG(energy_today) OVER (PARTITION BY plug ORDER BY timestamp) AS previous
+                    FROM power_readings WHERE energy_today IS NOT NULL)
+              WHERE {where} GROUP BY day, plug ORDER BY day, plug"""
+    with connection() as conn:
+        return [[r["day"], r["plug"], round(r["kwh"], 3)] for r in conn.execute(sql, params)]
 
 
 def current_thermostats():
@@ -1358,6 +1617,8 @@ CSV_FILES = {
     "plants": {"es": "plantas", "en": "plants", "de": "pflanzen"},
     "plant_species": {"es": "especies_plantas", "en": "plant_species", "de": "pflanzenarten"},
     "plant_list": {"es": "lista_plantas", "en": "plant_list", "de": "pflanzenliste"},
+    "power": {"es": "electricidad", "en": "electricity", "de": "strom"},
+    "tariffs": {"es": "tarifas_electricas", "en": "electricity_tariffs", "de": "stromtarife"},
     "all": {"es": "hausklima_todos_los_datos", "en": "hausklima_all_data", "de": "hausklima_alle_daten"},
 }
 CSV_COLUMNS = {
@@ -1394,7 +1655,18 @@ CSV_COLUMNS = {
     "units_building": {"es": "Unidades edificio", "en": "Units building", "de": "Einheiten Gebäude"},
     "price_kwh": {"es": "Precio (€/kWh)", "en": "Price (€/kWh)", "de": "Preis (€/kWh)"},
     "paid": {"es": "Pagado (€)", "en": "Paid (€)", "de": "Bezahlt (€)"},
+    "plug": {"es": "ID del punto de medición", "en": "Metering point ID", "de": "Messpunkt-ID"},
+    "monthly_fee": {"es": "Cuota fija (€/mes)", "en": "Fixed fee (€/month)", "de": "Grundpreis (€/Monat)"},
+    "valid_from": {"es": "Válido desde", "en": "Valid from", "de": "Gültig ab"},
+    "plug_name": {"es": "Punto de medición", "en": "Metering point", "de": "Messpunkt"},
+    "power": {"es": "Potencia media (W)", "en": "Mean power (W)", "de": "Mittlere Leistung (W)"},
+    "power_max": {"es": "Potencia máxima (W)", "en": "Peak power (W)", "de": "Spitzenleistung (W)"},
+    "voltage": {"es": "Voltaje (V)", "en": "Voltage (V)", "de": "Spannung (V)"},
+    "current": {"es": "Corriente (A)", "en": "Current (A)", "de": "Strom (A)"},
+    "energy_today": {"es": "Consumo del día (kWh)", "en": "Energy today (kWh)", "de": "Verbrauch heute (kWh)"},
+    "state": {"es": "Estado", "en": "State", "de": "Zustand"},
     "plant": {"es": "Planta", "en": "Plant", "de": "Pflanze"},
+    "sensor_since": {"es": "Sensor desde", "en": "Sensor since", "de": "Sensor seit"},
     "moisture": {"es": "Humedad del suelo (%)", "en": "Soil moisture (%)", "de": "Bodenfeuchtigkeit (%)"},
     "light": {"es": "Luz (lux)", "en": "Light (lux)", "de": "Licht (Lux)"},
     "conductivity": {"es": "Fertilidad (µS/cm)", "en": "Fertility (µS/cm)", "de": "Düngung (µS/cm)"},
@@ -1575,8 +1847,9 @@ def api_status():
     return jsonify(sensors=sensors, outdoor=a, place=cfg["place"],
                    interval_minutes=cfg["interval_minutes"], live_seconds=cfg["live_seconds"],
                    humidity_ref=cfg["humidity_ref"], temp_ref=cfg["temp_ref"],
-                   move_in_date=cfg["move_in_date"], plants=current_plants(read_plant_entities(), species, air),
-                   plant_species=species, plant_sensors=known_plant_sensors(plant_snapshot("")), now=now())
+                   move_in_date=cfg["move_in_date"], has_tariff=bool(read_tariffs()),
+                   include_monthly_fee=cfg["include_monthly_fee"], plants=current_plants(read_plant_entities(), species, air),
+                   plant_species=species, plant_sensors=known_plant_sensors(plant_snapshot("")), plugs=plug_states(), now=now())
 
 
 @app.post("/api/save_now")
@@ -1865,7 +2138,8 @@ def api_outages():
     limit = to_number(request.args.get("limit"), int) or 200
     with connection() as conn:
         rows = conn.execute("SELECT * FROM sensor_outages ORDER BY since DESC LIMIT ?", (min(max(limit, 1), 1000),)).fetchall()
-    return jsonify([{**dict(r), "name": name_of(r["sensor"], cfg)} for r in rows])
+    plugs = plug_names()
+    return jsonify([{**dict(r), "name": plugs.get(r["sensor"]) or name_of(r["sensor"], cfg)} for r in rows])
 
 
 @app.get("/api/temperatures")
@@ -1884,15 +2158,123 @@ def api_temperatures_csv():
 
 @app.get("/api/plant_readings")
 def api_plant_readings():
-    rows = [[f[c] for c in PLANT_COLS] for f in read_plants(*temperature_filters())]
+    rows = [[f[c] for c in PLANT_COLS] for f in read_plants(*temperature_filters(), own_only=True)]
     return jsonify(columns=PLANT_COLS, rows=rows)
 
 
 @app.get("/api/plant_readings.csv")
 def api_plant_readings_csv():
     name = plant_names_by_sensor()
-    rows = [{**f, "plant": name(f["sensor"])} for f in read_plants(*temperature_filters())]
+    rows = [{**f, "plant": name(f["sensor"], f["timestamp"])} for f in read_plants(*temperature_filters())]
     return csv_response("plants", ["timestamp", "plant"] + PLANT_COLS[1:], rows, requested_lang())
+
+
+@app.get("/api/power_readings")
+def api_power_readings():
+    filters, tariffs = temperature_filters(), read_tariffs()
+    return jsonify(columns=PLUG_COLS, rows=[[f[c] for c in PLUG_COLS] for f in read_power(*filters)],
+                   daily=[[day, plug, kwh, cost_of(kwh, price_on(tariffs, day))]
+                          for day, plug, kwh in daily_energy(*filters)])
+
+
+@app.get("/api/power_readings.csv")
+def api_power_readings_csv():
+    lang = requested_lang()
+    names = plug_names(lang)
+    rows = [{**f, "plug_name": names.get(f["plug"], f["plug"])} for f in read_power(*temperature_filters())]
+    return csv_response("power", ["timestamp", "plug_name"] + PLUG_COLS[1:], rows, lang)
+
+
+@app.put("/api/plugs/<id_>")
+def api_rename_plug(id_):
+    """Sets the name of a plug; an empty one goes back to the name in Zigbee2MQTT."""
+    if id_ not in known_plugs():
+        abort(404, "err.not_found")
+    name = str((request.get_json(silent=True) or {}).get("name") or "").strip()[:40]
+    with lock:
+        cfg = read_config()
+        cfg["plug_names"].pop(id_, None)
+        if name:
+            cfg["plug_names"][id_] = name
+        save_config(cfg)
+    mark_changed()
+    return jsonify(id=id_, name=plug_names(requested_lang())[id_])
+
+
+@app.get("/api/tariffs")
+def api_tariffs():
+    """Every tariff with the energy and the cost of each plug while it was in effect. The fixed fee belongs to the whole
+    home, so it is added to the total and not shared out among the plugs."""
+    daily, names, today = daily_energy("", "", set()), plug_names(requested_lang()), date.today()
+    first_day = daily[0][0] if daily else None
+    out = []
+    for r in read_tariffs():
+        totals = {}
+        for day, plug, kwh in daily:
+            if r["valid_from"] <= day <= (r["valid_until"] or day):
+                totals[plug] = totals.get(plug, 0) + kwh
+        # Days with measurements: a tariff can be older than the first plug, or still be in effect
+        start = max(r["valid_from"], first_day) if first_day else None
+        end = min(r["valid_until"] or today.isoformat(), today.isoformat())
+        days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1 if start and start <= end else 0
+        kwh = sum(totals.values())
+        cost = cost_of(kwh, r["price_kwh"])
+        fee = fee_of(r["monthly_fee"], date.fromisoformat(start), days) if days else 0
+        out.append({**r, "days": days, "kwh": round(kwh, 3), "cost": cost, "fee": fee, "total": round(cost + fee, 4),
+                    "plugs": [{"id": p, "name": names.get(p, p), "kwh": round(v, 3), "cost": cost_of(v, r["price_kwh"])}
+                              for p, v in sorted(totals.items(), key=lambda t: names.get(t[0], t[0]).lower())]})
+    return jsonify(out)
+
+
+def tariff_data(data):
+    price = to_number(data.get("price_kwh"))
+    if price is None or not 0 < price <= 10:
+        abort(400, "err.electricity_price")
+    fee = 0 if data.get("monthly_fee") in (None, "") else to_number(data["monthly_fee"])
+    if fee is None or not 0 <= fee <= 1000:
+        abort(400, "err.monthly_fee")
+    try:
+        valid_from = datetime.strptime(str(data.get("valid_from") or ""), "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        abort(400, "err.invalid_date")
+    return {"name": str(data.get("name") or "").strip()[:60], "valid_from": valid_from, "price_kwh": price,
+            "monthly_fee": fee}
+
+
+@app.post("/api/tariffs")
+def api_create_tariff():
+    row = {"id": uuid.uuid4().hex[:12], **tariff_data(request.get_json(silent=True) or {})}
+    try:
+        with connection() as conn:
+            conn.execute("INSERT INTO tariffs (id, name, valid_from, price_kwh, monthly_fee) "
+                         "VALUES (:id, :name, :valid_from, :price_kwh, :monthly_fee)", row)
+    except sqlite3.IntegrityError:
+        abort(409, "err.tariff_date")
+    mark_changed()
+    return jsonify(row), 201
+
+
+@app.put("/api/tariffs/<id_>")
+def api_edit_tariff(id_):
+    row = {"id": id_, **tariff_data(request.get_json(silent=True) or {})}
+    try:
+        with connection() as conn:
+            if not conn.execute("UPDATE tariffs SET name = :name, valid_from = :valid_from, price_kwh = :price_kwh, "
+                                "monthly_fee = :monthly_fee WHERE id = :id", row).rowcount:
+                abort(404, "err.not_found")
+    except sqlite3.IntegrityError:
+        abort(409, "err.tariff_date")
+    mark_changed()
+    return jsonify(row)
+
+
+@app.delete("/api/tariffs/<id_>")
+def api_delete_tariff(id_):
+    with connection() as conn:
+        if not conn.execute("DELETE FROM tariffs WHERE id = ?", (id_,)).rowcount:
+            abort(404, "err.not_found")
+    mark_changed()
+    return jsonify(ok=True)
 
 
 @app.post("/api/species")
@@ -1932,6 +2314,7 @@ def api_create_plant():
     with connection() as conn:
         conn.execute(f"INSERT INTO plants ({', '.join(PLANT_ENTITY_COLS)}) "
                      f"VALUES ({', '.join(':' + c for c in PLANT_ENTITY_COLS)})", row)
+    forget_previous_values(row)
     mark_changed()
     return jsonify(row), 201
 
@@ -1941,8 +2324,9 @@ def api_edit_plant(id_):
     row = plant_entity_data(request.get_json(silent=True) or {}, id_)
     with connection() as conn:
         if not conn.execute("UPDATE plants SET name = :name, species = :species, sensor = :sensor, "
-                            "location = :location WHERE id = :id", row).rowcount:
+                            "location = :location, sensor_since = :sensor_since WHERE id = :id", row).rowcount:
             abort(404, "err.not_found")
+    forget_previous_values(row)
     mark_changed()
     return jsonify(row)
 
@@ -2483,11 +2867,14 @@ def api_export_zip():
     tables = [("temperatures", "readings"), ("windows", "windows"), ("thermostats", "thermostats"),
               ("meters", "meters"), ("meter_readings", "meter_readings"),
               ("periods", "periods"), ("period_closings", "period_closings"), ("sensor_outages", "sensor_outages"),
-              ("period_bills", "period_bills"), ("plants", "plant_readings"), ("plant_species", "plant_species"), ("plant_list", "plants")]
+              ("period_bills", "period_bills"), ("plants", "plant_readings"), ("plant_species", "plant_species"), ("plant_list", "plants"),
+              ("power", "power_readings"), ("tariffs", "tariffs")]
     order = {"readings": "timestamp, sensor", "windows": "start_at", "thermostats": "sensor, timestamp",
              "meter_readings": "meter, timestamp", "periods": "start_at", "sensor_outages": "since",
-             "plant_readings": "timestamp, sensor", "plant_species": "name COLLATE NOCASE", "plants": "name COLLATE NOCASE"}
+             "plant_readings": "timestamp, sensor", "plant_species": "name COLLATE NOCASE", "plants": "name COLLATE NOCASE",
+             "power_readings": "timestamp, plug", "tariffs": "valid_from"}
     output = io.BytesIO()
+    plugs = plug_names(lang)
     with connection() as conn, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as z:
         for file, table in tables:
             cur = conn.execute(f"SELECT * FROM {table}" + (f" ORDER BY {order[table]}" if table in order else ""))
@@ -2496,11 +2883,15 @@ def api_export_zip():
             if table == "plant_readings":
                 name = plant_names_by_sensor()
                 for f in rows:
-                    f["plant"] = name(f["sensor"])
+                    f["plant"] = name(f["sensor"], f["timestamp"])
                 columns.insert(columns.index("sensor"), "plant")
+            elif table == "power_readings":
+                for f in rows:
+                    f["plug_name"] = plugs.get(f["plug"], f["plug"])
+                columns.insert(columns.index("plug"), "plug_name")
             elif "sensor" in columns and table != "plants":   # a plant's sensor is a Mi Flora, not a room
                 for f in rows:
-                    f["room"] = name_of(f["sensor"], cfg, lang) if f["sensor"] else ""
+                    f["room"] = plugs.get(f["sensor"]) or name_of(f["sensor"], cfg, lang) if f["sensor"] else ""
                 columns.insert(columns.index("sensor"), "room")
             z.writestr(CSV_FILES[file].get(lang, file) + ".csv", csv_text(columns, rows, lang))
     return Response(output.getvalue(), mimetype="application/zip",
@@ -2729,6 +3120,8 @@ def api_save_config():
                 abort(400, "err.interval")
             change = minutes != cfg["interval_minutes"]
             cfg["interval_minutes"] = minutes
+        if "include_monthly_fee" in data:
+            cfg["include_monthly_fee"] = bool(data["include_monthly_fee"])
         if "live_seconds" in data:
             seconds = to_number(data["live_seconds"], int)
             if seconds is None or not LIVE_SECONDS_RANGE[0] <= seconds <= LIVE_SECONDS_RANGE[1]:
@@ -2850,6 +3243,7 @@ def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     migrate_legacy_storage()
     init_db()
+    restore_plants_latest()
     global mqtt_client
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"panel-{uuid.uuid4().hex[:8]}")
     mqtt_client = client
