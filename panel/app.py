@@ -2043,6 +2043,11 @@ def api_users():
     return jsonify(users=auth.list_users(), access=auth.list_access())
 
 
+@app.get("/api/users/agent_log")
+def api_agent_log():
+    return jsonify(auth.list_agent_log())
+
+
 @app.post("/api/users")
 def api_create_user():
     data = request.get_json(silent=True) or {}

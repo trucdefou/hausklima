@@ -4,6 +4,7 @@ Streamable HTTP on /mcp. Every request needs a token issued by the dashboard (OA
 one that knows the users: here tokens are only checked with it, on every request, so revoking one has effect at once.
 """
 import functools
+import inspect
 import json
 import os
 from typing import Annotated, Literal
@@ -11,6 +12,7 @@ from typing import Annotated, Literal
 import anyio.to_thread
 import uvicorn
 from mcp.server import MCPServer
+from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
@@ -61,15 +63,32 @@ server = MCPServer(
                       validate_token_resource=True))
 
 
+def log_use(token, name, arguments, ok):
+    """The dashboard shows what each agent asked. A failure here must not spoil the answer."""
+    try:
+        call("/internal/agent_log", body={"token": token, "tool": name, "arguments": arguments, "ok": ok})
+    except PanelError as e:
+        print(f"Use of {name} not logged: {e}", flush=True)
+
+
 def tool(f):
     """Registers a read-only tool. It runs in a thread, because it waits for the dashboard, and answers compact JSON."""
     @functools.wraps(f)
     async def run(*args, **kwargs):
+        ok = False
         try:
             result = await anyio.to_thread.run_sync(functools.partial(f, *args, **kwargs))
+            ok = True
             return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         except (PanelError, ValueError) as e:
             raise ToolError(str(e)) from None
+        finally:
+            token = get_access_token()
+            if token:
+                # Only what the agent chose, without the default values
+                defaults = {k: p.default for k, p in inspect.signature(f).parameters.items()}
+                given = {k: v for k, v in kwargs.items() if v != defaults.get(k)}
+                await anyio.to_thread.run_sync(log_use, token.token, f.__name__, given, ok)
     server.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True,
                                             open_world_hint=False), structured_output=False)(run)
     return f

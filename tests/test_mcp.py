@@ -96,6 +96,28 @@ def test_plant_history_after_moving_the_sensor(mcp, token):
         assert [r[1:3] for r in json.loads(text)["rows"]] == expected
 
 
+def test_log_of_the_agents(mcp, token, admin, viewer, anonymous):
+    use(mcp, token, "get_windows", room="outdoors", until="")
+    use(mcp, token, "get_climate_history", rooms=["attic"])
+    use(mcp, token, "run_sql", query="SELECT '" + "x" * 5000 + "'")
+    long, failed, good = admin.get("/api/users/agent_log").json[:3]
+    assert (good["username"], good["agent"], good["tool"], good["ok"]) == ("admin", "test", "get_windows", 1)
+    assert json.loads(good["arguments"]) == {"room": "outdoors"}
+    assert (failed["tool"], failed["ok"]) == ("get_climate_history", 0)
+    assert len(long["arguments"]) < 1100
+    assert token not in str(admin.get("/api/users/agent_log").json)
+    assert viewer.get("/api/users/agent_log").status_code == 403
+    assert anonymous.get("/api/users/agent_log", headers=KEY).status_code == 403
+
+
+def test_agents_answer_even_if_the_log_fails(mcp, token, monkeypatch):
+    def broken(*args):
+        raise panel_client.PanelError("down")
+    real = server.call
+    monkeypatch.setattr(server, "call", lambda path, *a, **k: broken() if path == "/internal/agent_log" else real(path, *a, **k))
+    assert not use(mcp, token, "get_windows")[0]
+
+
 def test_sql_is_read_only(mcp, token):
     error, text = use(mcp, token, "run_sql", query="SELECT COUNT(*) AS n FROM readings WHERE sensor = 'outdoor'")
     assert not error and json.loads(text)["rows"][0][0] >= 2
