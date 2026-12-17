@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
 import paho.mqtt.client as mqtt
-from flask import Flask, Response, abort, g, jsonify, redirect, request, send_from_directory, session
+from flask import Flask, Response, abort, g, has_request_context, jsonify, redirect, request, send_from_directory, session
 from waitress import serve
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
@@ -498,6 +498,19 @@ CREATE TABLE IF NOT EXISTS thermostats (
     level      REAL NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS thermostats_by_sensor ON thermostats (sensor, timestamp);
+-- Who changed the thermostats and windows, and when. Rows are never edited and outlive the record they talk about.
+-- Not available to the MCP server (internal_api.py).
+CREATE TABLE IF NOT EXISTS change_log (
+    id         INTEGER PRIMARY KEY,
+    timestamp  TEXT NOT NULL,             -- when the change was made, not the date given to the record
+    username   TEXT NOT NULL DEFAULT '',
+    entity     TEXT NOT NULL,             -- 'thermostat' or 'window'
+    action     TEXT NOT NULL,             -- 'create', 'edit', 'delete', 'open', 'close' or 'auto' (by opening or closing a window)
+    sensor     TEXT NOT NULL,
+    old_value  TEXT NOT NULL DEFAULT '{}',   -- fields before and after, as JSON
+    new_value  TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS change_log_by_time ON change_log (timestamp);
 
 -- Heating meters (e.g. the Heizkostenverteiler of each radiator or the gas meter)
 CREATE TABLE IF NOT EXISTS meters (
@@ -1168,6 +1181,21 @@ def notify_window(event, v):
                                   v["start_at"], v["end_at"])
 
 
+def log_change(conn, entity, action, sensor, old=None, new=None):
+    """Records who makes a change, in the same transaction as the change."""
+    user = g.get("user") if has_request_context() else None
+    conn.execute("INSERT INTO change_log (timestamp, username, entity, action, sensor, old_value, new_value) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (now(), user["username"] if user else "", entity, action, sensor,
+                  json.dumps(old or {}, ensure_ascii=False), json.dumps(new or {}, ensure_ascii=False)))
+
+
+def log_window(conn, action, old, new):
+    fields = ("sensor", "start_at", "end_at", "note")
+    log_change(conn, "window", action, (new or old)["sensor"],
+               old and {f: old[f] for f in fields}, new and {f: new[f] for f in fields})
+
+
 def thermostat_level(conn, sensor, date, include=True):
     """Thermostat level of a room in effect at a given moment (None if never logged)."""
     r = conn.execute(f"SELECT level FROM thermostats WHERE sensor = ? AND timestamp {'<=' if include else '<'} ? "
@@ -1181,6 +1209,7 @@ def thermostat_on_open(conn, v):
     if level:
         conn.execute("INSERT OR REPLACE INTO thermostats (id, sensor, timestamp, level) VALUES (?, ?, ?, 0)",
                     (uuid.uuid4().hex[:12], v["sensor"], v["start_at"]))
+        log_change(conn, "thermostat", "auto", v["sensor"], {"level": level}, {"level": 0, "timestamp": v["start_at"]})
 
 
 def thermostat_on_close(conn, v):
@@ -1190,6 +1219,7 @@ def thermostat_on_close(conn, v):
     if before and thermostat_level(conn, v["sensor"], v["end_at"]) == 0:
         conn.execute("INSERT OR REPLACE INTO thermostats (id, sensor, timestamp, level) VALUES (?, ?, ?, ?)",
                     (uuid.uuid4().hex[:12], v["sensor"], v["end_at"], before))
+        log_change(conn, "thermostat", "auto", v["sensor"], {"level": 0}, {"level": before, "timestamp": v["end_at"]})
 
 
 def latest_manual(ids):
@@ -1650,6 +1680,7 @@ CSV_FILES = {
     "plants": {"es": "plantas", "en": "plants", "de": "pflanzen"},
     "plant_species": {"es": "especies_plantas", "en": "plant_species", "de": "pflanzenarten"},
     "plant_list": {"es": "lista_plantas", "en": "plant_list", "de": "pflanzenliste"},
+    "change_log": {"es": "registro_cambios", "en": "change_log", "de": "aenderungsprotokoll"},
     "plant_assignments": {"es": "asignaciones_sensores_plantas", "en": "plant_assignments", "de": "pflanzensensor_zuordnungen"},
     "power": {"es": "electricidad", "en": "electricity", "de": "strom"},
     "tariffs": {"es": "tarifas_electricas", "en": "electricity_tariffs", "de": "stromtarife"},
@@ -1700,6 +1731,11 @@ CSV_COLUMNS = {
     "energy_today": {"es": "Consumo del día (kWh)", "en": "Energy today (kWh)", "de": "Verbrauch heute (kWh)"},
     "state": {"es": "Estado", "en": "State", "de": "Zustand"},
     "plant": {"es": "Planta", "en": "Plant", "de": "Pflanze"},
+    "username": {"es": "Usuario", "en": "User", "de": "Benutzer"},
+    "entity": {"es": "Elemento", "en": "Item", "de": "Element"},
+    "action": {"es": "Acción", "en": "Action", "de": "Aktion"},
+    "old_value": {"es": "Antes", "en": "Before", "de": "Vorher"},
+    "new_value": {"es": "Después", "en": "After", "de": "Nachher"},
     "sensor_since": {"es": "Sensor desde", "en": "Sensor since", "de": "Sensor seit"},
     "moisture": {"es": "Humedad del suelo (%)", "en": "Soil moisture (%)", "de": "Bodenfeuchtigkeit (%)"},
     "light": {"es": "Luz (lux)", "en": "Light (lux)", "de": "Licht (Lux)"},
@@ -2524,6 +2560,7 @@ def api_create_window():
         if not v["end_at"] and other_window_open(conn, v["sensor"]):
             abort(409, "err.already_open")
         save_window(conn, v)
+        log_window(conn, "create" if v["end_at"] else "open", None, v)
         if not v["end_at"]:
             thermostat_on_open(conn, v)
     if not v["end_at"]:
@@ -2539,11 +2576,13 @@ def api_edit_window(id_):
     data = request.get_json(silent=True) or {}
     with lock, connection() as conn:
         v = get_window(conn, id_)
-        was_open = not v["end_at"]
+        was_open, previous = not v["end_at"], dict(v)
         v = apply_changes(v, data)
         if not v["end_at"] and other_window_open(conn, v["sensor"], exclude=id_):
             abort(409, "err.already_open")
         save_window(conn, v)
+        if v != previous:
+            log_window(conn, "edit", previous, v)
     if was_open and v["end_at"]:
         notify_window("closed", v)
     publish_open_windows()
@@ -2556,8 +2595,10 @@ def api_close_window(id_):
         v = get_window(conn, id_)
         closed_now = not v["end_at"]
         if closed_now:
+            previous = dict(v)
             v["end_at"] = max(now(), v["start_at"])
             save_window(conn, v)
+            log_window(conn, "close", previous, v)
             thermostat_on_close(conn, v)
     if closed_now:
         notify_window("closed", v)
@@ -2569,8 +2610,9 @@ def api_close_window(id_):
 @app.delete("/api/windows/<id_>")
 def api_delete_window(id_):
     with lock, connection() as conn:
-        get_window(conn, id_)
+        v = get_window(conn, id_)
         conn.execute("DELETE FROM windows WHERE id = ?", (id_,))
+        log_window(conn, "delete", v, None)
     publish_open_windows()
     return jsonify(ok=True)
 
@@ -2610,6 +2652,8 @@ def api_create_thermostat():
         # A single change per room and moment: if there was already one at that time, it is replaced
         conn.execute("INSERT OR REPLACE INTO thermostats (id, sensor, timestamp, level) VALUES (?, ?, ?, ?)",
                     (id_, sensor, date, level))
+        log_change(conn, "thermostat", "create", sensor, {"level": previous["level"]} if previous else None,
+                   {"level": level, "timestamp": date})
     return jsonify(id=id_, sensor=sensor, timestamp=date, level=level), 201
 
 
@@ -2622,22 +2666,48 @@ def api_edit_thermostat(id_):
         abort(400, "err.invalid_level")
     date = normalize_date(data.get("timestamp")) or abort(400, "err.invalid_date")
     with lock, connection() as conn:
-        row = conn.execute("SELECT sensor FROM thermostats WHERE id = ?", (id_,)).fetchone()
+        row = conn.execute("SELECT sensor, level, timestamp FROM thermostats WHERE id = ?", (id_,)).fetchone()
         if row is None:
             abort(404, "err.not_found")
         if conn.execute("SELECT 1 FROM thermostats WHERE sensor = ? AND timestamp = ? AND id <> ?",
                        (row["sensor"], date, id_)).fetchone():
             abort(409, "err.duplicate_thermo")
         conn.execute("UPDATE thermostats SET level = ?, timestamp = ? WHERE id = ?", (level, date, id_))
+        old, new = {"level": row["level"], "timestamp": row["timestamp"]}, {"level": level, "timestamp": date}
+        if old != new:
+            log_change(conn, "thermostat", "edit", row["sensor"], old, new)
     return jsonify(id=id_, sensor=row["sensor"], timestamp=date, level=level)
 
 
 @app.delete("/api/thermostats/<id_>")
 def api_delete_thermostat(id_):
     with connection() as conn:
-        if not conn.execute("DELETE FROM thermostats WHERE id = ?", (id_,)).rowcount:
+        row = conn.execute("SELECT sensor, level, timestamp FROM thermostats WHERE id = ?", (id_,)).fetchone()
+        if row is None:
             abort(404, "err.not_found")
+        conn.execute("DELETE FROM thermostats WHERE id = ?", (id_,))
+        log_change(conn, "thermostat", "delete", row["sensor"], {"level": row["level"], "timestamp": row["timestamp"]})
     return jsonify(ok=True)
+
+
+# ---------- change log ----------
+
+CHANGE_LOG_MAX = 1000
+
+
+@app.get("/api/change_log")
+def api_change_log():
+    """Who changed the thermostats and windows, newest first."""
+    since, until, sensor = (request.args.get(k, "") for k in ("since", "until", "sensor"))
+    cond, params = ["1"], []
+    for condition, value in (("timestamp >= ?", normalize_date(since)), ("timestamp <= ?", normalize_date(until)),
+                             ("sensor = ?", sensor)):
+        if value:
+            cond.append(condition)
+            params.append(value)
+    with connection() as conn:
+        rows = conn.execute(f"SELECT * FROM change_log WHERE {' AND '.join(cond)} ORDER BY id DESC LIMIT {CHANGE_LOG_MAX}", params)
+        return jsonify([{**dict(r), "old_value": json.loads(r["old_value"]), "new_value": json.loads(r["new_value"])} for r in rows])
 
 
 # ---------- heating meters and consumption ----------
@@ -3026,12 +3096,12 @@ def api_export_zip():
               ("meters", "meters"), ("meter_readings", "meter_readings"),
               ("periods", "periods"), ("period_closings", "period_closings"), ("sensor_outages", "sensor_outages"),
               ("period_bills", "period_bills"), ("plants", "plant_readings"), ("plant_species", "plant_species"), ("plant_list", "plants"),
-              ("plant_assignments", "plant_assignments"),
+              ("plant_assignments", "plant_assignments"), ("change_log", "change_log"),
               ("power", "power_readings"), ("tariffs", "tariffs")]
     order = {"readings": "timestamp, sensor", "windows": "start_at", "thermostats": "sensor, timestamp",
              "meter_readings": "meter, timestamp", "periods": "start_at", "sensor_outages": "since",
              "plant_readings": "timestamp, sensor", "plant_species": "name COLLATE NOCASE", "plants": "name COLLATE NOCASE",
-             "plant_assignments": "sensor, since",
+             "plant_assignments": "sensor, since", "change_log": "id",
              "power_readings": "timestamp, plug", "tariffs": "valid_from"}
     output = io.BytesIO()
     plugs = plug_names(lang)

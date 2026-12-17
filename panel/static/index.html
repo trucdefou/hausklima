@@ -37,6 +37,7 @@
   .nav-icon[class*="cil-"] { font-size: 1.15rem; }
   .temp-large { font-size: 2.1rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.1; }
   .point { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .dropdown-item.active .point { box-shadow: 0 0 0 1.5px #fff; }
   .card-room { border-top-width: 3px; }
   .card-room.open { box-shadow: 0 0 0 2px var(--cui-warning); }
   .chart { position: relative; height: 320px; }
@@ -200,6 +201,11 @@
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="light"><i class="cil-sun"></i> <span data-i18n="theme.light"></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="dark"><i class="cil-moon"></i> <span data-i18n="theme.dark"></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="auto"><i class="cil-contrast"></i> <span data-i18n="theme.auto"></span></button></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><h6 class="dropdown-header" data-i18n="palette.title"></h6></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="classic"><span data-i18n="palette.classic"></span><span class="text-nowrap" data-swatches></span></button></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="balanced"><span data-i18n="palette.balanced"></span><span class="text-nowrap" data-swatches></span></button></li>
+            <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="vivid"><span data-i18n="palette.vivid"></span><span class="text-nowrap" data-swatches></span></button></li>
           </ul>
         </li>
       </ul>
@@ -336,6 +342,13 @@
             <table class="table table-hover align-middle mb-0 tabular" id="tm-table"></table>
           </div>
           <div class="card-footer small text-body-secondary" data-i18n="thermo.help"></div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header"><i class="cil-history me-2"></i><strong data-i18n="log.title"></strong></div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 tabular" id="log-table"></table>
+          </div>
+          <div class="card-footer small text-body-secondary" data-i18n="log.help"></div>
         </div>
       </section>
 
@@ -1380,6 +1393,7 @@ const I18N = {
     'nav.system': 'Sistema', 'nav.settings': 'Ajustes', 'settings.sec_general': 'General', 'settings.sec_sensors': 'Sensores', 'settings.sec_home': 'Vivienda y facturas', 'settings.sec_references': 'Tablas de referencia', 'nav.exit': 'Salir',
     'menu': 'Menú', 'close': 'Cerrar', 'lang': 'Idioma',
     'theme.title': 'Tema', 'theme.light': 'Claro', 'theme.dark': 'Oscuro', 'theme.auto': 'Automático',
+    'palette.title': 'Colores de las gráficas', 'palette.classic': 'Clásica', 'palette.balanced': 'Equilibrada', 'palette.vivid': 'Viva',
     'panel.log_past': 'Registrar apertura pasada', 'panel.last24': 'Hoy (00:00 – 24:00)', 'panel.consumption24': 'Consumo acumulado de hoy (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (día anterior)', 'panel.consumption24_empty': 'Todavía no hay suficientes lecturas de los medidores hoy.', 'panel.consumption24_help': 'Parte de 0 a las 00:00 y se va dibujando a lo largo del día. Los puntos son lecturas cargadas a mano; entre punto y punto la línea es una estimación. La línea punteada es el día anterior completo, a la misma hora.',
     'panel.bands': 'Líneas verticales = apertura y cierre de ventana; la zona sombreada es el tiempo abierta.',
     'filters': 'Filtros', 'since': 'Desde', 'until': 'Hasta', 'filter': 'Filtrar', 'search': 'Buscar',
@@ -1398,7 +1412,7 @@ const I18N = {
     'window.title': 'Aperturas de ventana', 'window.effect': 'Efecto en la temperatura', 'window.effect_help': 'Temperatura antes de abrir → la más baja hasta 30 min después de cerrar (y a los cuántos minutos)', 'window.no_data': 'sin datos', 'window.precision': 'Los valores no son muy precisos: dependen del momento en que se tomó cada lectura (el panel guarda una cada pocos minutos).', 'window.approx_help': 'Estimado: no había lectura justo antes de abrir y se usó la más cercana', 'window.avg_drop': 'Caída media', 'window.avg_hum_drop': 'ΔHR media', 'window.hum_drop_sub': '{n} aperturas', 'window.avg_drop_sub': 'por apertura', 'window.manual': 'Registro manual',
     'total': 'Total', 'n_openings': '{n} aperturas', 'open_total': '{d} abiertas',
     'conf.title': 'Confirmar', 'conf.yes': 'Sí, guardar', 'conf.new': '¿Guardar este nuevo registro?', 'conf.changes': '¿Guardar los cambios?',
-    'conf.thermo': '¿Poner el termostato de {h} en {n}?', 'conf.open': '¿Registrar que se abrió la ventana en {h}?', 'conf.close': '¿Registrar que se cerró la ventana en {h}?',
+    'conf.thermo': '¿Registrar el termostato de {h} en {n}?', 'conf.open': '¿Registrar que se abrió la ventana en {h}?', 'conf.close': '¿Registrar que se cerró la ventana en {h}?',
     'conf.save_now': '¿Registrar ahora la lectura de todos los sensores?', 'conf.settings': '¿Guardar los ajustes?',
     'confirm_delete': '¿Borrar este registro?', 'deleted': 'Registro borrado', 'saved': 'Registro guardado',
     'no_rooms': 'Todavía no hay habitaciones con sensores.',
@@ -1588,6 +1602,12 @@ const I18N = {
     'thermo.level': 'Nivel', 'thermo.history': 'Cambios de termostato', 'thermo.dlg': 'Registrar nivel de termostato', 'thermo.dlg_edit': 'Corregir cambio de termostato',
     'err.duplicate_thermo': 'Ya hay otro cambio de termostato en esa habitación a esa misma hora',
     'thermo.when': 'Desde (fecha y hora)', 'thermo.now': 'ahora', 'thermo.current': 'Nivel actual', 'thermo.saved': 'Nivel registrado',
+    'thermo.saved_room': '{h}: nivel {n} registrado', 'thermo.not_saved': 'No se guardó el cambio: {h} sigue en {n}', 'thermo.failed': 'No se pudo guardar el termostato de {h}: {e}',
+    'err.network': 'Sin conexión con el panel',
+    'log.title': 'Registro de cambios', 'log.help': 'Quién cambió termostatos y ventanas. Los cambios anteriores a esta función no tienen autor y no aparecen.',
+    'log.when': 'Cuándo', 'log.who': 'Quién', 'log.what': 'Cambio', 'log.detail': 'Detalle',
+    'log.thermostat_create': 'Termostato cambiado', 'log.thermostat_edit': 'Termostato corregido', 'log.thermostat_delete': 'Termostato borrado', 'log.thermostat_auto': 'Termostato, por la ventana',
+    'log.window_open': 'Ventana abierta', 'log.window_close': 'Ventana cerrada', 'log.window_create': 'Apertura añadida', 'log.window_edit': 'Apertura corregida', 'log.window_delete': 'Apertura borrada',
     'thermo.legend': '{n} · termostato', 'thermo.off': 'Apagado', 'thermo.frost': 'Antiheladas', 'thermo.raise': 'Subir medio punto', 'thermo.lower': 'Bajar medio punto', 'chart.thermostats': 'Termostatos', 'chart.thermo_level': 'Nivel termostato', 'chart.show': 'Mostrar', 'chart.windows': 'Ventanas', 'chart.reference': 'Nivel recomendado',
     'thermo.help': 'Cada nivel queda registrado hasta el próximo cambio. 0 = apagado · copo de nieve = antiheladas (en el CSV figura como 0.5).',
     'chart.help_thermo': 'Línea escalonada fina = nivel del termostato (eje derecho).',
@@ -1716,6 +1736,7 @@ const I18N = {
     'nav.system': 'System', 'nav.settings': 'Settings', 'settings.sec_general': 'General', 'settings.sec_sensors': 'Sensors', 'settings.sec_home': 'Home and bills', 'settings.sec_references': 'Reference tables', 'nav.exit': 'Log out',
     'menu': 'Menu', 'close': 'Close', 'lang': 'Language',
     'theme.title': 'Theme', 'theme.light': 'Light', 'theme.dark': 'Dark', 'theme.auto': 'Automatic',
+    'palette.title': 'Chart colours', 'palette.classic': 'Classic', 'palette.balanced': 'Balanced', 'palette.vivid': 'Vivid',
     'panel.log_past': 'Log a past opening', 'panel.last24': 'Today (00:00 – 24:00)', 'panel.consumption24': 'Accumulated consumption today (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (previous day)', 'panel.consumption24_empty': 'There are not enough meter readings today yet.', 'panel.consumption24_help': 'Starts at 0 at 00:00 and is drawn as the day goes on. Dots are manually entered readings; the line between them is an estimate. The dashed line is the whole previous day, at the same time.',
     'panel.bands': 'Vertical lines = window opened and closed; the shaded area is the time it was open.',
     'filters': 'Filters', 'since': 'From', 'until': 'To', 'filter': 'Apply', 'search': 'Search',
@@ -1734,7 +1755,7 @@ const I18N = {
     'window.title': 'Window openings', 'window.effect': 'Effect on temperature', 'window.effect_help': 'Temperature before opening → lowest up to 30 min after closing (and after how many minutes)', 'window.no_data': 'no data', 'window.precision': 'The values are not very precise: they depend on the moment each reading was taken (the panel saves one every few minutes).', 'window.approx_help': 'Estimate: there was no reading right before opening, so the nearest one was used', 'window.avg_drop': 'Average drop', 'window.avg_hum_drop': 'Average ΔRH', 'window.hum_drop_sub': '{n} openings', 'window.avg_drop_sub': 'per opening', 'window.manual': 'Manual entry',
     'total': 'Total', 'n_openings': '{n} openings', 'open_total': '{d} open in total',
     'conf.title': 'Confirm', 'conf.yes': 'Yes, save', 'conf.new': 'Save this new entry?', 'conf.changes': 'Save the changes?',
-    'conf.thermo': 'Set the thermostat in {h} to {n}?', 'conf.open': 'Record that the window in {h} was opened?', 'conf.close': 'Record that the window in {h} was closed?',
+    'conf.thermo': 'Record the thermostat in {h} at {n}?', 'conf.open': 'Record that the window in {h} was opened?', 'conf.close': 'Record that the window in {h} was closed?',
     'conf.save_now': 'Record a reading from all sensors now?', 'conf.settings': 'Save the settings?',
     'confirm_delete': 'Delete this entry?', 'deleted': 'Entry deleted', 'saved': 'Entry saved',
     'no_rooms': 'There are no rooms with sensors yet.',
@@ -1924,6 +1945,12 @@ const I18N = {
     'thermo.level': 'Level', 'thermo.history': 'Thermostat changes', 'thermo.dlg': 'Log thermostat level', 'thermo.dlg_edit': 'Correct thermostat change',
     'err.duplicate_thermo': 'There is already another thermostat change for that room at that exact time',
     'thermo.when': 'Since (date & time)', 'thermo.now': 'now', 'thermo.current': 'Current level', 'thermo.saved': 'Level saved',
+    'thermo.saved_room': '{h}: level {n} saved', 'thermo.not_saved': 'Change not saved: {h} stays at {n}', 'thermo.failed': 'The thermostat in {h} could not be saved: {e}',
+    'err.network': 'No connection to the dashboard',
+    'log.title': 'Change log', 'log.help': 'Who changed thermostats and windows. Changes from before this feature have no author and are not listed.',
+    'log.when': 'When', 'log.who': 'Who', 'log.what': 'Change', 'log.detail': 'Detail',
+    'log.thermostat_create': 'Thermostat changed', 'log.thermostat_edit': 'Thermostat corrected', 'log.thermostat_delete': 'Thermostat deleted', 'log.thermostat_auto': 'Thermostat, by the window',
+    'log.window_open': 'Window opened', 'log.window_close': 'Window closed', 'log.window_create': 'Opening added', 'log.window_edit': 'Opening corrected', 'log.window_delete': 'Opening deleted',
     'thermo.legend': '{n} · thermostat', 'thermo.off': 'Off', 'thermo.frost': 'Frost protection', 'thermo.raise': 'Up half a step', 'thermo.lower': 'Down half a step', 'chart.thermostats': 'Thermostats', 'chart.thermo_level': 'Thermostat level', 'chart.show': 'Show', 'chart.windows': 'Windows', 'chart.reference': 'Recommended level',
     'thermo.help': 'Each level is kept until the next change. 0 = off · snowflake = frost protection (0.5 in the CSV).',
     'chart.help_thermo': 'Thin stepped line = thermostat level (right axis).',
@@ -2052,6 +2079,7 @@ const I18N = {
     'nav.system': 'System', 'nav.settings': 'Einstellungen', 'settings.sec_general': 'Allgemein', 'settings.sec_sensors': 'Sensoren', 'settings.sec_home': 'Wohnung und Abrechnungen', 'settings.sec_references': 'Vergleichstabellen', 'nav.exit': 'Abmelden',
     'menu': 'Menü', 'close': 'Schließen', 'lang': 'Sprache',
     'theme.title': 'Design', 'theme.light': 'Hell', 'theme.dark': 'Dunkel', 'theme.auto': 'Automatisch',
+    'palette.title': 'Diagrammfarben', 'palette.classic': 'Klassisch', 'palette.balanced': 'Ausgewogen', 'palette.vivid': 'Kräftig',
     'panel.log_past': 'Vergangene Öffnung erfassen', 'panel.last24': 'Heute (00:00 – 24:00)', 'panel.consumption24': 'Kumulierter Verbrauch heute (00:00 – 24:00)', 'panel.consumption24_yesterday': '{n} (Vortag)', 'panel.consumption24_empty': 'Heute gibt es noch nicht genug Zählerstände.', 'panel.consumption24_help': 'Beginnt um 00:00 bei 0 und wird im Laufe des Tages weitergezeichnet. Die Punkte sind von Hand erfasste Zählerstände; die Linie dazwischen ist eine Schätzung. Die gestrichelte Linie ist der ganze Vortag zur gleichen Uhrzeit.',
     'panel.bands': 'Senkrechte Linien = Fenster geöffnet und geschlossen; die schattierte Fläche ist die Zeit, in der es offen war.',
     'filters': 'Filter', 'since': 'Von', 'until': 'Bis', 'filter': 'Filtern', 'search': 'Suchen',
@@ -2070,7 +2098,7 @@ const I18N = {
     'window.title': 'Fensteröffnungen', 'window.effect': 'Wirkung auf die Temperatur', 'window.effect_help': 'Temperatur vor dem Öffnen → tiefster Wert bis 30 Min. nach dem Schließen (und nach wie vielen Minuten)', 'window.no_data': 'keine Daten', 'window.precision': 'Die Werte sind nicht sehr genau: Sie hängen vom Zeitpunkt ab, an dem jede Messung erfasst wurde (das Panel speichert alle paar Minuten eine).', 'window.approx_help': 'Schätzung: Direkt vor dem Öffnen gab es keine Messung, daher wurde die nächstliegende verwendet', 'window.avg_drop': 'Mittlerer Abfall', 'window.avg_hum_drop': 'Mittlere Δ rF', 'window.hum_drop_sub': '{n} Öffnungen', 'window.avg_drop_sub': 'pro Öffnung', 'window.manual': 'Manueller Eintrag',
     'total': 'Gesamt', 'n_openings': '{n} Öffnungen', 'open_total': 'insgesamt {d} offen',
     'conf.title': 'Bestätigen', 'conf.yes': 'Ja, speichern', 'conf.new': 'Diesen neuen Eintrag speichern?', 'conf.changes': 'Änderungen speichern?',
-    'conf.thermo': 'Thermostat in {h} auf {n} stellen?', 'conf.open': 'Erfassen, dass das Fenster in {h} geöffnet wurde?', 'conf.close': 'Erfassen, dass das Fenster in {h} geschlossen wurde?',
+    'conf.thermo': 'Thermostat in {h} mit Stufe {n} erfassen?', 'conf.open': 'Erfassen, dass das Fenster in {h} geöffnet wurde?', 'conf.close': 'Erfassen, dass das Fenster in {h} geschlossen wurde?',
     'conf.save_now': 'Jetzt eine Messung aller Sensoren erfassen?', 'conf.settings': 'Einstellungen speichern?',
     'confirm_delete': 'Diesen Eintrag löschen?', 'deleted': 'Eintrag gelöscht', 'saved': 'Eintrag gespeichert',
     'no_rooms': 'Es gibt noch keine Räume mit Sensoren.',
@@ -2260,6 +2288,12 @@ const I18N = {
     'thermo.level': 'Stufe', 'thermo.history': 'Thermostat-Änderungen', 'thermo.dlg': 'Thermostatstufe erfassen', 'thermo.dlg_edit': 'Thermostat-Änderung korrigieren',
     'err.duplicate_thermo': 'Für diesen Raum gibt es zur selben Zeit schon eine andere Thermostat-Änderung',
     'thermo.when': 'Ab (Datum & Uhrzeit)', 'thermo.now': 'jetzt', 'thermo.current': 'Aktuelle Stufe', 'thermo.saved': 'Stufe gespeichert',
+    'thermo.saved_room': '{h}: Stufe {n} gespeichert', 'thermo.not_saved': 'Änderung nicht gespeichert: {h} bleibt auf {n}', 'thermo.failed': 'Thermostat in {h} konnte nicht gespeichert werden: {e}',
+    'err.network': 'Keine Verbindung zum Dashboard',
+    'log.title': 'Änderungsprotokoll', 'log.help': 'Wer Thermostate und Fenster geändert hat. Änderungen vor dieser Funktion haben keinen Autor und werden nicht angezeigt.',
+    'log.when': 'Wann', 'log.who': 'Wer', 'log.what': 'Änderung', 'log.detail': 'Details',
+    'log.thermostat_create': 'Thermostat geändert', 'log.thermostat_edit': 'Thermostat korrigiert', 'log.thermostat_delete': 'Thermostat gelöscht', 'log.thermostat_auto': 'Thermostat, durch das Fenster',
+    'log.window_open': 'Fenster geöffnet', 'log.window_close': 'Fenster geschlossen', 'log.window_create': 'Öffnung hinzugefügt', 'log.window_edit': 'Öffnung korrigiert', 'log.window_delete': 'Öffnung gelöscht',
     'thermo.legend': '{n} · Thermostat', 'thermo.off': 'Aus', 'thermo.frost': 'Frostschutz', 'thermo.raise': 'Halbe Stufe höher', 'thermo.lower': 'Halbe Stufe niedriger', 'chart.thermostats': 'Thermostate', 'chart.thermo_level': 'Thermostatstufe', 'chart.show': 'Anzeigen', 'chart.windows': 'Fenster', 'chart.reference': 'Empfohlener Bereich',
     'thermo.help': 'Jede Stufe gilt bis zur nächsten Änderung. 0 = aus · Schneeflocke = Frostschutz (in der CSV als 0.5).',
     'chart.help_thermo': 'Dünne Stufenlinie = Thermostatstufe (rechte Achse).',
@@ -2398,9 +2432,17 @@ function translatePage() {
 // ======================================================================
 //  State and utilities
 // ======================================================================
-// Validated for color-vision deficiency on the light and dark themes: the first five are distinct from each other,
-// the remaining ones only from their neighbors, so keep this order.
-const COLORS = ['#1e9dc8', '#d0457c', '#63a402', '#7e68e3', '#a35e16', '#3774b5', '#228653', '#bc71ab'];
+// Chart palettes, chosen in the theme menu and kept in this browser. Always 8 colors of 6 digits (some charts append
+// the opacity), in this order: neighbors are the most distinct. 'balanced' and 'vivid' are validated for color-vision
+// deficiency on both themes; 'classic' is the one of the first version, and its red and green are hard to tell apart.
+const PALETTES = {
+  classic: { light: ['#5856d6', '#e55353', '#2eb85c', '#f9b115', '#3399ff', '#9c27b0', '#e83e8c', '#20c997'] },
+  balanced: { light: ['#1e9dc8', '#d0457c', '#63a402', '#7e68e3', '#a35e16', '#3774b5', '#228653', '#bc71ab'] },
+  vivid: { light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+           dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] },
+};
+const DEFAULT_PALETTE = 'classic';
+let COLORS = PALETTES[DEFAULT_PALETTE].light;   // the chosen palette on the current theme
 const OUTDOOR_COLOR = '#8a93a2';
 const DAY = 864e5;
 const TABS = ['panel', 'temperatures', 'windows', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'power', 'powerhistory', 'powerperiods', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
@@ -2550,8 +2592,12 @@ function toast(msg, kind = 'danger') {
 // Resolves only once the modal has finished closing, so it does not clash with other modals.
 const modalConfirm = coreui.Modal.getOrCreateInstance($('#dlg-confirm'));
 let confirmPending = null;
-function confirm(message, { detail = '', danger = false } = {}) {
-  confirmPending?.resolver(false);
+// One at a time: a question asked while another one is open (or closing) waits for its turn.
+let confirmQueue = Promise.resolve();
+function confirm(message, options) {
+  return confirmQueue = confirmQueue.then(() => showConfirm(message, options));
+}
+function showConfirm(message, { detail = '', danger = false } = {}) {
   $('#dlgc-message').textContent = message;
   $('#dlgc-detail').textContent = detail;
   $('#dlgc-detail').hidden = !detail;
@@ -2598,7 +2644,7 @@ async function api(url, { silent, ...opts } = {}) {
       ...opts,
       headers: { 'Content-Type': 'application/json' },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    });
+    }).catch(() => { throw new Error(t('err.network')); });
     if (r.status === 401) { location.href = '/login'; throw new Error(t('err.session')); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error ? t(d.error) : t('err.http', { n: r.status }));
@@ -2675,6 +2721,10 @@ function changeLang(newLang) {
   document.querySelectorAll('.flatpickr-input').forEach(i => i._flatpickr?.set('locale', calendarLocale()));
   translatePage();
   updateTitle();
+  renderAll();
+}
+// Draws again what is on screen, after changing the language or the colors
+function renderAll() {
   renderCards();
   renderPlantCards();
   renderPlugCards();
@@ -2682,7 +2732,6 @@ function changeLang(newLang) {
   footerAndHeader();
   const tab = currentTab();
   if (tab === 'settings') renderSettings();
-  else if (tab === 'planthistory' && plantData) drawPlants();
   else if (tab === 'encyclopedia') renderEncyclopedia();
   else if (tab === 'powerhistory') loadPowerHistory();
   else if (tab === 'powerperiods') loadPowerPeriods();
@@ -2705,8 +2754,32 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-coreui-theme', real);
   $('#icon-theme').className = 'fs-5 ' + ({ light: 'cil-sun', dark: 'cil-moon', auto: 'cil-contrast' }[theme]);
   document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
-  redrawCharts();
+  if (!updateColors()) redrawCharts();
 }
+function readPalette() {
+  try { const p = localStorage.getItem('palette'); return Object.hasOwn(PALETTES, p) ? p : DEFAULT_PALETTE; } catch (e) { return DEFAULT_PALETTE; }
+}
+const paletteColors = p => PALETTES[p][document.documentElement.getAttribute('data-coreui-theme')] || PALETTES[p].light;
+// Takes the colors of the chosen palette for the current theme. Returns whether it had to draw everything again.
+function updateColors() {
+  const palette = readPalette(), previous = COLORS;
+  COLORS = paletteColors(palette);
+  document.querySelectorAll('[data-palette]').forEach(b => {
+    b.classList.toggle('active', b.dataset.palette === palette);
+    b.querySelector('[data-swatches]').innerHTML = paletteColors(b.dataset.palette).slice(0, 5)
+      .map(c => `<span class="point" style="background:${c}"></span>`).join(' ');
+  });
+  if (COLORS === previous || !stateLoaded) return false;
+  assignColors();
+  assignMeterColors();
+  renderAll();
+  if (currentTab() === 'panel') loadConsumption24().then(renderPanelWater).catch(err => toast(err.message));
+  return true;
+}
+document.querySelectorAll('[data-palette]').forEach(b => b.addEventListener('click', () => {
+  try { localStorage.setItem('palette', b.dataset.palette); } catch (e) {}
+  updateColors();
+}));
 document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (readTheme() === 'auto') applyTheme('auto'); });
 
@@ -2812,16 +2885,22 @@ window.addEventListener('hashchange', showTab);
 // ======================================================================
 //  Panel
 // ======================================================================
+let stateLoaded = false;
+// Color of each room, plant and plug. By id, so that renaming or filtering doesn't change them
+function assignColors() {
+  state.sensors.map(s => s.id).sort().forEach((id, i) => colorDe[id] = COLORS[i % COLORS.length]);
+  [...state.plants.map(p => p.id).filter(Boolean).sort(), ...state.plant_sensors].forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
+  state.plugs.map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
+}
 async function loadState(silent = false) {
   state = await api('/api/state', { silent });
-  state.sensors.map(s => s.id).sort().forEach((id, i) => colorDe[id] = COLORS[i % COLORS.length]);
+  for (const list of ['plants', 'plant_sensors', 'plugs']) state[list] ||= [];
+  assignColors();
+  stateLoaded = true;
   state.sensors.sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), lang));
   // If someone opened or closed a window (from this or another device), the chart is redrawn
   const signature = state.sensors.map(s => s.open_window?.id || '').join(',');
   if (signatureWindows !== null && signature !== signatureWindows && currentTab() === 'panel') loadPanelChart().catch(() => {});
-  state.plants ||= [];
-  [...state.plants.map(p => p.id).filter(Boolean).sort(), ...(state.plant_sensors ||= [])].forEach((id, i) => colorPlant[id] = COLORS[(i + 3) % COLORS.length]);
-  (state.plugs ||= []).map(p => p.id).sort().forEach((id, i) => colorPlug[id] = COLORS[i % COLORS.length]);
   signatureWindows = signature;
   renderCards();
   renderPlantCards();
@@ -2967,11 +3046,15 @@ function scheduleLevel(cont, wait) {
     pendingThermo[sensor] = 0;   // while confirming, the automatic refresh must not redraw the card
     const ok = await confirm(t('conf.thermo', { h: nameOf(sensor), n: fmtLevel(level, false) }));
     delete pendingThermo[sensor];
-    if (!ok) return refresh();
+    if (!ok) {
+      const previous = cont.dataset.current;
+      toast(t('thermo.not_saved', { h: nameOf(sensor), n: previous === '' ? '–' : fmtLevel(previous, false) }), 'warning');
+      return refresh();
+    }
     try {
       await api('/api/thermostats', { method: 'POST', body: { sensor, level } });
-      toast(t('thermo.saved'), 'success');
-    } catch (err) { toast(err.message); }
+      toast(t('thermo.saved_room', { h: nameOf(sensor), n: fmtLevel(level, false) }), 'success');
+    } catch (err) { toast(t('thermo.failed', { h: nameOf(sensor), e: err.message })); }
     await refresh();
   }, wait);
 }
@@ -3431,7 +3514,7 @@ function startByData(data, windows, start_at, end_at) {
 const lastDraw = {};
 function redrawCharts() {
   for (const id in lastDraw) draw(id, ...lastDraw[id]);
-  if (currentTab() === 'plants' && plantData) drawPlants();
+  if (currentTab() === 'planthistory' && plantData) drawPlants();
   if (SPACES.power.tabs.includes(currentTab())) redrawPower();
   if (currentTab() === 'panel' && charts['chart-water-panel']) renderPanelWater();
   if (currentTab() === 'energy' && energyView === 'heating') renderConsumption();
@@ -3868,13 +3951,41 @@ document.querySelectorAll('[data-save-now]').forEach(b => b.addEventListener('cl
 // ======================================================================
 //  Thermostats tab
 // ======================================================================
+// Fields that a change of the log modified, as "before → after"
+function changeDetail(c) {
+  const show = { level: v => fmtLevel(v, false), sensor: nameOf, note: v => v, timestamp: fmtDateTime, start_at: fmtDateTime, end_at: fmtDateTime };
+  const label = { level: 'thermo.level', sensor: 'room', note: 'note', timestamp: 'since', start_at: 'since', end_at: 'until' };
+  const text = (k, v) => v == null || v === '' ? '–' : show[k](v);
+  return Object.keys(show).filter(k => (c.old_value[k] ?? '') !== (c.new_value[k] ?? '')).filter(k => {
+    // Already said by the other columns: the room, and the date of what is recorded at the moment
+    if (k === 'sensor') return c.action === 'edit';
+    return !['timestamp', 'start_at', 'end_at'].includes(k) || ['edit', 'delete'].includes(c.action)
+      || (c.new_value[k] && Math.abs(new Date(c.new_value[k]) - new Date(c.timestamp)) > 5000);
+  }).map(k => {
+    const before = text(k, c.old_value[k]), after = text(k, c.new_value[k]);
+    return `${t(label[k])}: ${c.action === 'delete' ? before : c.old_value[k] == null ? after : `${before} → ${after}`}`;
+  }).join(' · ');
+}
+function renderChangeLog(changes) {
+  $('#log-table').innerHTML = `<thead><tr><th>${t('log.when')}</th><th>${t('log.who')}</th><th>${t('room')}</th><th>${t('log.what')}</th><th>${t('log.detail')}</th></tr></thead><tbody>` +
+    (changes.length ? changes.map(c => `<tr>
+      <td class="text-nowrap">${fmtDateTime(c.timestamp)}</td>
+      <td class="fw-semibold">${esc(c.username || '–')}</td>
+      <td><span class="d-inline-flex align-items-center gap-2">${point(c.sensor)}${esc(nameOf(c.sensor))}</span></td>
+      <td>${t(`log.${c.entity}_${c.action}`)}</td>
+      <td>${esc(changeDetail(c))}</td>
+    </tr>`).join('') : `<tr><td colspan="5" class="text-center text-body-secondary py-4">${t('no_records')}</td></tr>`) + '</tbody>';
+  paginateTable('#log-table');
+}
+
 let thermostatList = [];
 async function loadThermostats() {
   const p = paramsRange('#tm-since', '#tm-until');
   if ($('#tm-sensor').value) p.set('sensor', $('#tm-sensor').value);
   $('#tm-download').href = '/api/thermostats.csv?' + p + '&lang=' + lang;
-  let items;
-  try { items = await api('/api/thermostats?' + p); } catch (err) { return toast(err.message); }
+  let items, changes;
+  try { [items, changes] = await Promise.all([api('/api/thermostats?' + p), api('/api/change_log?' + p)]); } catch (err) { return toast(err.message); }
+  renderChangeLog(changes);
 
   // Current level of each room
   const withLevel = state.sensors.filter(s => s.thermostat);
@@ -3949,7 +4060,6 @@ let meters = [], meterReadings = [];          // heating
 let waterMeters = [], waterReadings = [];      // hot water
 let allMeters = [], allReadings = [];
 const colorMeter = {};
-const METER_COLORS = COLORS;
 const isWater = m => m?.kind === 'hot_water' || m?.kind === 'cold_water';
 // Only hot water is rated with the Warmwasserspiegel; cold water is just counted
 const isHotWater = m => m?.kind === 'hot_water';
@@ -3978,10 +4088,13 @@ async function loadMeters() {
   const idsCal = new Set(meters.map(m => m.id));
   meterReadings = allReadings.filter(l => idsCal.has(l.meter));
   waterReadings = allReadings.filter(l => !idsCal.has(l.meter));
+  assignMeterColors();
+}
+function assignMeterColors() {
   // A meter without a room takes a color no linked room is using
   const roomColors = new Set(meters.map(m => m.sensor && colorDe[m.sensor]));
-  const freeColors = METER_COLORS.filter(c => !roomColors.has(c));
-  meters.forEach((m, i) => colorMeter[m.id] = (m.sensor && colorDe[m.sensor]) || freeColors.shift() || METER_COLORS[i % METER_COLORS.length]);
+  const freeColors = COLORS.filter(c => !roomColors.has(c));
+  meters.forEach((m, i) => colorMeter[m.id] = (m.sensor && colorDe[m.sensor]) || freeColors.shift() || COLORS[i % COLORS.length]);
   waterMeters.forEach((m, i) => colorMeter[m.id] = COLORS[i % COLORS.length]);
 }
 // Reloads and redraws the meter section being viewed

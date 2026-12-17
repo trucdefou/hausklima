@@ -25,6 +25,8 @@ SQL_MAX_CHARS = 400_000         # size of the answer
 SQL_MAX_VALUE = 1_000_000       # bytes of a single value, so that functions such as zeroblob() can't fill the memory
 SQL_ACTIONS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
+PRIVATE_TABLES = {"change_log"}   # names of the users and what each one did
+
 blueprint = Blueprint("internal", __name__)
 sql_slots = threading.BoundedSemaphore(2)   # long queries must not take every thread of the web server
 climate_db = None                           # path of climate.db, set by app.py
@@ -49,6 +51,7 @@ def open_read_only():
     conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, SQL_MAX_VALUE)
     # Only SELECT: no writes, no ATTACH (it would open other files) and no PRAGMA
     conn.set_authorizer(lambda action, arg1, arg2, *_: sqlite3.SQLITE_OK if action in SQL_ACTIONS and
+                        not (action == sqlite3.SQLITE_READ and str(arg1).lower() in PRIVATE_TABLES) and
                         not (action == sqlite3.SQLITE_FUNCTION and arg2 == "load_extension") else sqlite3.SQLITE_DENY)
     deadline = time.monotonic() + SQL_SECONDS
     conn.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
@@ -91,6 +94,7 @@ def sql():
 def schema():
     conn = open_read_only()
     try:
-        return jsonify([r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' ORDER BY name") if r[0]])
+        tables = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name").fetchall()
+        return jsonify([sql for name, sql in tables if sql and name not in PRIVATE_TABLES])
     finally:
         conn.close()
