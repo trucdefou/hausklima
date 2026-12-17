@@ -27,6 +27,7 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Has a separate Plants space (picked next to the title in the sidebar) with its own dashboard, history and encyclopedia of preloaded and custom species (care notes and ideal ranges). Each plant has a name, a species, a Mi Flora sensor and a location (a room or outdoors); its warnings and tooltips compare the soil readings and the air of that room with the ranges of its species.
 - Has a separate Electricity space for Zigbee smart plugs that measure consumption: current power, voltage and current, kWh of today, yesterday and this month and the history of power and daily consumption. Each price per kWh, with its fixed monthly fee (Settings → Tariff), holds from its date until the next one, so a price change doesn't alter past costs, and Periods adds up the energy and cost of each tariff. The fixed fee is left out unless it is turned on in the same section.
 - Tracks heating, hot water and cold water meter readings, with billing periods and consumption calculation. Hot water is rated against the Warmwasserspiegel; cold water is only counted.
+- Makes backups on an external disk, without storing twice what did not change. The top bar shows the date of the last one, and the frequency is set in Settings → General.
 - Exports temperatures, windows, thermostats, consumption and electricity to CSV.
 - Each space (home climate, plants, electricity) has its own settings and sensor list; only the General section is shared.
 - Available in Spanish, English and German; the language is picked from the browser.
@@ -255,9 +256,41 @@ Everything the dashboard generates lives in `data/`:
 | `telegram.json`  | Telegram bot token, chats and events to notify (keep it private) |
 | `climate_alerts.json` | Rooms already notified as out of range                   |
 | `sensor_alerts.json` | Sensors already notified as disconnected or without data  |
+| `backup.json`    | Frequency of the backups                                     |
+| `backup_status.json` | Result of the last backup and date of the next one       |
 | `.session_key`   | Key used to sign session cookies (created automatically)     |
 
-To back up, stop the dashboard (`docker compose stop panel`), because recent changes may still be in the `-wal` files next to each database, and copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
+The easiest way to keep it safe is the [backup service](#backups). To copy it by hand, stop the dashboard (`docker compose stop panel`), because recent changes may still be in the `-wal` files next to each database, and copy `data/` and `zigbee2mqtt/data/`. Without the latter you'd have to pair all the sensors again.
+
+## Backups
+
+The optional `backup` service stores the history, the settings, the users and the Zigbee network (`data/` and `zigbee2mqtt/data/`) on an external disk with [restic](https://restic.net). The disk is mounted only while it copies, and every backup is verified by reading it back. All the backups of the last 30 days are kept, and one per month of the older ones.
+
+The backups have **no password**: whoever has the disk can read them. That is why `.env`, the Telegram settings and the key of the sessions are left out. The location of the house, the hashes of the passwords and the key of the Zigbee network are included.
+
+1. Connect a USB or SATA disk with a label (`lsblk -o NAME,LABEL`). What it already has is not touched.
+2. Set these variables in `.env`:
+
+   ```bash
+   COMPOSE_PROFILES=backup
+   BACKUP_DISK=<label of the disk>
+   ```
+3. Run `docker compose up -d --build`.
+
+The backups go to the folder `hausklima/backup/restic` of the disk (`BACKUP_FOLDER` changes `hausklima/backup`). The icon in the top bar shows the last one and can start another; a failed one is retried every hour, and can be notified by Telegram (Settings → Notifications).
+
+To restore, extract a backup into `restored/` (add its ID from `docker compose run --rm backup list` for one that is not the last):
+
+```bash
+docker compose run --rm -v "$PWD/restored:/restored" backup restore
+docker compose stop
+sudo cp -a restored/hausklima/. .
+docker compose up -d
+```
+
+Before copying, delete `data/climate.db-wal` and `data/climate.db-shm` if they exist. On a new machine, install the project first, with its `.env`. Afterwards sign in again and set up Telegram. On any other computer with restic: `restic --insecure-no-password -r <disk>/hausklima/backup/restic restore latest --target restored`.
+
+The service has no network, but it runs as root with permission to mount disks, so it is apart from the dashboard.
 
 ## Security
 

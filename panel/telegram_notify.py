@@ -22,7 +22,8 @@ WINDOW_EVENTS = ("window_opened", "window_closed")
 CLIMATE_EVENTS = ("humidity_range", "temperature_range")
 SENSOR_EVENTS = ("sensor_disconnected", "sensor_no_data")   # rooms
 PLANT_EVENTS = ("plant_no_data",)
-EVENTS = WINDOW_EVENTS + CLIMATE_EVENTS + SENSOR_EVENTS + PLANT_EVENTS
+BACKUP_EVENTS = ("backup_failed",)
+EVENTS = WINDOW_EVENTS + CLIMATE_EVENTS + SENSOR_EVENTS + PLANT_EVENTS + BACKUP_EVENTS
 DEFAULTS = {"enabled": False, "token": "", "chats": [], "lang": "es", "events": list(WINDOW_EVENTS)}
 TOKEN_RE = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
 CHAT_RE = re.compile(r"-?\d{1,20}|@[A-Za-z]\w{3,31}", re.ASCII)
@@ -48,6 +49,9 @@ TEXTS = {
            "sensor_disconnected": "🔌 Sensor <b>desconectado</b>: {room}. Último dato: {time}",
            "sensor_no_data": "📡 Sensor <b>sin enviar datos</b>: {room}. Último dato: {time}",
            "plant_no_data": "🪴 Planta <b>sin datos</b>: {room}. Último dato: {time}",
+           "backup_failed": "💾 <b>Falló</b> la copia de seguridad: {reason}. Última copia: {time}", "backup_never": "ninguna",
+           "backup_disk_missing": "no se encuentra el disco", "backup_mount_failed": "no se pudo abrir el disco",
+           "backup_disk_full": "el disco está lleno", "backup_error": "error al copiar", "backup_stopped": "el servicio de copias no responde",
            "date_format": "%d/%m %H:%M"},
     "en": {"window_opened": "🪟 Window <b>opened</b>: {room} ({time})",
            "window_closed": "✅ Window <b>closed</b>: {room} ({time})\nDuration: {duration}",
@@ -60,6 +64,9 @@ TEXTS = {
            "sensor_disconnected": "🔌 Sensor <b>disconnected</b>: {room}. Last data: {time}",
            "sensor_no_data": "📡 Sensor <b>not sending data</b>: {room}. Last data: {time}",
            "plant_no_data": "🪴 Plant <b>without data</b>: {room}. Last data: {time}",
+           "backup_failed": "💾 Backup <b>failed</b>: {reason}. Last backup: {time}", "backup_never": "none",
+           "backup_disk_missing": "the disk is missing", "backup_mount_failed": "the disk could not be opened",
+           "backup_disk_full": "the disk is full", "backup_error": "error while copying", "backup_stopped": "the backup service is not responding",
            "date_format": "%d %b %H:%M"},
     "de": {"window_opened": "🪟 Fenster <b>geöffnet</b>: {room} ({time})",
            "window_closed": "✅ Fenster <b>geschlossen</b>: {room} ({time})\nDauer: {duration}",
@@ -72,6 +79,9 @@ TEXTS = {
            "sensor_disconnected": "🔌 Sensor <b>getrennt</b>: {room}. Letzte Daten: {time}",
            "sensor_no_data": "📡 Sensor <b>sendet keine Daten</b>: {room}. Letzte Daten: {time}",
            "plant_no_data": "🪴 Pflanze <b>ohne Daten</b>: {room}. Letzte Daten: {time}",
+           "backup_failed": "💾 Sicherung <b>fehlgeschlagen</b>: {reason}. Letzte Sicherung: {time}", "backup_never": "keine",
+           "backup_disk_missing": "die Festplatte fehlt", "backup_mount_failed": "die Festplatte konnte nicht geöffnet werden",
+           "backup_disk_full": "die Festplatte ist voll", "backup_error": "Fehler beim Kopieren", "backup_stopped": "der Sicherungsdienst antwortet nicht",
            "date_format": "%d.%m. %H:%M"},
 }
 
@@ -353,6 +363,17 @@ def notify_sensors(alerts, sensors, sensor_name):
     if found:
         enqueue(settings, "\n".join(sensor_text(event, sensor_name(sensor, lang), last, lang)
                                     for sensor, event, last in found))
+
+
+def notify_backup(problem, last_success):
+    """True if it was queued."""
+    settings = read_settings()
+    if not settings["enabled"] or "backup_failed" not in settings["events"]:
+        return False
+    texts = TEXTS[settings["lang"]]
+    last = datetime.fromisoformat(last_success).strftime(texts["date_format"]) if last_success else texts["backup_never"]
+    enqueue(settings, texts["backup_failed"].format(reason=texts["backup_error" if problem == "failed" else "backup_" + problem], time=last))
+    return True
 
 
 def delivery_loop():
