@@ -13,6 +13,7 @@ from database import PLUG_COLS, connection, insert, marks
 from live import live
 from plants import read_plant_entities
 from recorder import is_late, store_late, store_late_plant
+from window_sensors import on_contact, register
 from windows import publish_open_windows
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
@@ -64,6 +65,8 @@ def on_message(client, userdata, msg):
             on_plug_message(name, data, msg.retain)
         elif "temperature" in data:
             on_room_message(name, data, msg.retain)
+        elif isinstance(data.get("contact"), bool):
+            on_contact_message(name, data)
 
 
 def reading_time(data):
@@ -106,6 +109,17 @@ def on_plug_message(name, data, retained):
         live.mark_changed()
 
 
+def on_contact_message(name, data):
+    with live.lock:
+        if live.is_removed(name):
+            return
+        sensor = live.ieee_by_name.get(name)
+        if sensor is None:   # the list of devices has not arrived yet
+            live.pending_contacts.append((name, data))
+            return
+    on_contact(sensor, data, reading_time(data))
+
+
 def on_devices(devices):
     """List of paired devices: forgets the removed ones and goes on with what was waiting for their addresses."""
     with live.lock:
@@ -116,9 +130,13 @@ def on_devices(devices):
                 del values[name]
         states, live.pending_connection = live.pending_connection, {}
         late, live.pending_late = live.pending_late, []
+        contacts, live.pending_contacts = live.pending_contacts, []
     if live.ieee_by_name:
         for reading in late:
             store_late(*reading)
+        register(devices)
+        for name, data in contacts:
+            on_contact_message(name, data)
     for name, state in states.items():
         update_connection_state(name, state)
     close_outages_of_removed()

@@ -41,6 +41,34 @@ function renderSignals() {
   }).join('') : `<tr><td colspan="5" class="text-body-secondary">${t('settings.no_sensors')}</td></tr>`;
 }
 
+// Contact sensors: their state and the room whose window each one opens and closes
+function renderContacts() {
+  const contacts = state.window_sensors || [];
+  $('#a-contacts-card').hidden = !contacts.length;
+  $('#a-contacts').innerHTML = contacts.map(c => {
+    const badge = c.is_open == null ? ['secondary', 'sensor.unknown'] : c.is_open ? ['warning', 'open'] : ['success', 'contact.closed_short'];
+    return `<tr>
+      <td><select class="form-select form-select-sm w-auto" data-contact="${esc(c.id)}" aria-label="${esc(t('room'))}">${optionList(state.sensors, s => nameOf(s.id), t('contact.no_room'))}</select>
+        <div class="small text-body-secondary tabular">${esc(c.id)}</div></td>
+      <td>${c.connection === 'offline' ? noSignalBadge() : `<span class="badge text-bg-${badge[0]}">${t(badge[1])}</span>`}</td>
+      <td>${signalIcon(c.linkquality)}</td>
+      <td class="tabular d-none d-md-table-cell">${c.battery != null ? `${whole(c.battery)} %` : '–'}</td>
+      <td class="small text-nowrap" title="${esc(fmtDateTime(c.last_reading))}">${c.last_reading ? ago(c.last_reading) : '–'}</td>
+    </tr>`;
+  }).join('');
+  contacts.forEach(c => { $(`[data-contact="${CSS.escape(c.id)}"]`).value = c.room; });
+}
+$('#a-contacts').addEventListener('change', async e => {
+  const select = e.target.closest('[data-contact]');
+  if (!select) return;
+  try {
+    await api(`/api/window_sensors/${encodeURIComponent(select.dataset.contact)}`, { method: 'PUT', body: { room: select.value } });
+    toast(t('saved'), 'success');
+  } catch (err) { toast(err.message); }
+  select.blur();   // the live refresh waits while it has the focus
+  await loadState().catch(err => toast(err.message));
+});
+
 function renderPlugSignals() {
   $('#pw-signals').innerHTML = state.plugs.length ? state.plugs.map(p => `<tr>
       <td class="text-nowrap"><span class="point" style="background:${colorPlug[p.id]}"></span> ${esc(p.name)}
@@ -98,6 +126,7 @@ function renderOutages(table, outages) {
 
 function renderSensorSettings() {
   renderSignals();
+  renderContacts();
   renderPlantSettings();
   renderPlugSignals();
   loadOutages().catch(() => {});

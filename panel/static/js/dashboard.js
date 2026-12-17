@@ -116,12 +116,20 @@ function renderCards() {
         ${htmlSelectorThermostat(s)}
         <div class="mt-auto pt-3 d-grid gap-2">
           ${manual ? `<button class="btn btn-outline-secondary" data-reading="${esc(s.id)}"><i class="cil-plus me-1"></i>${t('manual.add')}</button>` : ''}
-          ${v ? `<button class="btn btn-warning" data-close="${esc(v.id)}"><i class="cil-window me-1"></i>${t('close_open', { d: duration(v.start_at) })}</button>`
+          ${s.window_sensor ? htmlWindowIndicator(s) : v ? `<button class="btn btn-warning" data-close="${esc(v.id)}"><i class="cil-window me-1"></i>${t('close_open', { d: duration(v.start_at) })}</button>`
               : `<button class="btn btn-outline-primary" data-open="${esc(s.id)}"><i class="cil-window me-1"></i>${t('open_window')}</button>`}
         </div>
       </div></div></div>`;
   }
   $('#cards').innerHTML = html;
+}
+
+// Instead of the button, in the rooms whose window is opened and closed by a sensor
+function htmlWindowIndicator(s) {
+  const v = s.open_window, offline = state.window_sensors.some(c => c.room === s.id && c.connection === 'offline');
+  return `<div class="rounded border text-center px-2 py-1 ${v ? 'border-warning bg-warning-subtle' : ''}">
+    <div class="fw-semibold"><i class="cil-window me-1"></i>${v ? t('contact.open', { d: duration(v.start_at) }) : t('contact.closed')}</div>
+    <div class="small text-body-secondary"><i class="cil-wifi-signal-4 me-1"></i>${t('contact.detected')}${offline ? ` ${noSignalBadge()}` : ''}</div></div>`;
 }
 
 function htmlSelectorThermostat(s) {

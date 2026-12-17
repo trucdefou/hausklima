@@ -16,6 +16,7 @@ class LiveState:
         self.plug_samples = {}         # friendly_name -> watts reported since the last stored row
         self.ieee_by_name = {}         # friendly_name -> ieee_address
         self.pending_late = []         # late readings received before the list of devices: arguments of store_late()
+        self.pending_contacts = []     # states of window sensors received before the list of devices: (name, message)
         self.sensor_connection = {}    # ieee_address -> "online" / "offline" (Zigbee2MQTT availability)
         self.pending_connection = {}   # friendly_name -> state received before its IEEE address is known
         self.outdoor = {}              # current weather

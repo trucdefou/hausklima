@@ -10,6 +10,7 @@ from live import live
 from plants import current_plants, known_plant_sensors, read_plant_entities, read_species
 from recorder import save_readings
 from thermostats import current_thermostats
+from window_sensors import window_sensor_names, window_sensors
 from windows import get_open_windows
 
 blueprint = Blueprint("rooms", __name__)
@@ -41,8 +42,11 @@ def api_status():
     outages = {r["sensor"]: r for r in fetch("SELECT * FROM sensor_outages WHERE until IS NULL")}
     states = live.connections()
     ids = set(reading) | set(cfg["rooms"]) | manual_sensors
+    contacts = window_sensors()
+    with_contact = {c["room"] for c in contacts}
     sensors = [{"id": s, "name": name_of(s, cfg), "configured_name": cfg["rooms"].get(s, ""),
                  "manual": s in manual_sensors, **reading.get(s, {}), "open_window": open_windows.get(s),
+                 "window_sensor": s in with_contact,
                  "thermostat": thermos.get(s), "connection": "offline" if s in outages else states.get(s),
                  "outage": outages.get(s)} for s in ids]
     sensors.sort(key=lambda s: s["name"].lower())
@@ -56,7 +60,8 @@ def api_status():
                    humidity_ref=cfg["humidity_ref"], temp_ref=cfg["temp_ref"],
                    move_in_date=cfg["move_in_date"], has_tariff=bool(read_tariffs()),
                    include_monthly_fee=cfg["include_monthly_fee"], plants=current_plants(read_plant_entities(), species, air),
-                   plant_species=species, plant_sensors=known_plant_sensors(), plugs=plug_states(), now=now())
+                   plant_species=species, plant_sensors=known_plant_sensors(), plugs=plug_states(),
+                   window_sensors=contacts, now=now())
 
 
 @blueprint.post("/api/save_now")
@@ -80,8 +85,8 @@ def api_outages():
     cfg = read_config()
     limit = to_number(request.args.get("limit"), int) or 200
     outages = fetch("SELECT * FROM sensor_outages ORDER BY since DESC LIMIT ?", (min(max(limit, 1), 1000),))
-    plugs = plug_names()
-    return jsonify([{**r, "name": plugs.get(r["sensor"]) or name_of(r["sensor"], cfg)} for r in outages])
+    names = {**plug_names(), **window_sensor_names(cfg)}
+    return jsonify([{**r, "name": names.get(r["sensor"]) or name_of(r["sensor"], cfg)} for r in outages])
 
 
 @blueprint.get("/api/temperatures")

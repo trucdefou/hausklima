@@ -370,4 +370,13 @@ I18N.es = {
   'manual.saved': 'Registro agregado', 'manual.none_available': 'Primero creá un sensor manual en Ajustes.',
   'manual.switch_manual': 'pasar a manual', 'manual.link': 'Vincular con sensor Zigbee', 'manual.linked': 'Sensor vinculado: el historial pasó al Zigbee', 'manual.switched': 'Sensor convertido a manual', 'manual.confirm_link': '¿Vincular "{n}" con el sensor {d}? Los registros y el nombre pasan al sensor Zigbee.', 'manual.confirm_switch': '¿Pasar "{n}" a manual? Se conserva el historial.', 'err.invalid_target': 'Sensor Zigbee inválido', 'err.not_automatic': 'Ese sensor no es automático', 'err.not_manual': 'Ese sensor no es manual', 'err.missing_name': 'Falta el nombre', 'err.temp_invalid': 'Temperatura inválida',
   'err.invalid_humidity': 'Humedad inválida (0–100)',
+  'contact.window': 'Ventana',
+  'contact.open': 'Ventana abierta · {d}',
+  'contact.closed': 'Ventana cerrada',
+  'contact.closed_short': 'Cerrada',
+  'contact.detected': 'Detectada por un sensor',
+  'contact.title': 'Sensores de ventana',
+  'contact.help': 'Elige la habitación de cada sensor. Desde entonces es el sensor quien registra la apertura y el cierre, y el botón del panel desaparece. Con varios sensores, la ventana cuenta como abierta si lo está alguno.',
+  'contact.no_room': 'Sin habitación',
+  'err.window_sensor': 'La ventana de esa habitación la abre y la cierra un sensor',
 };

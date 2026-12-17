@@ -27,6 +27,15 @@ def get_window(conn, id_):
     return window_row(dict(find(conn, "windows", id_)))
 
 
+def has_window_sensor(conn, room):
+    return conn.execute("SELECT 1 FROM window_sensors WHERE room = ?", (room,)).fetchone() is not None
+
+
+def open_window_of(conn, room):
+    row = conn.execute("SELECT * FROM windows WHERE sensor = ? AND end_at IS NULL", (room,)).fetchone()
+    return row and window_row(dict(row))
+
+
 def other_window_open(conn, sensor, exclude=""):
     return conn.execute("SELECT 1 FROM windows WHERE sensor = ? AND end_at IS NULL AND id != ?",
                        (sensor, exclude)).fetchone() is not None
@@ -55,6 +64,28 @@ def log_window(conn, action, old, new):
     fields = ("sensor", "start_at", "end_at", "note")
     log_change(conn, "window", action, (new or old)["sensor"],
                old and {f: old[f] for f in fields}, new and {f: new[f] for f in fields})
+
+
+def start_window(conn, room, moment):
+    """Logs that a window is open from a moment on, and turns the thermostat of the room down."""
+    v = {"id": new_id(), "sensor": room, "start_at": moment, "end_at": "", "note": ""}
+    save_window(conn, v)
+    log_window(conn, "open", None, v)
+    thermostat_on_open(conn, v)
+    return v
+
+
+def finish_window(conn, v, moment):
+    closed = {**v, "end_at": max(moment, v["start_at"])}
+    save_window(conn, closed)
+    log_window(conn, "close", v, closed)
+    thermostat_on_close(conn, closed)
+    return closed
+
+
+def announce(event, v):
+    notify_window(event, v)
+    publish_open_windows()
 
 
 def get_open_windows():
@@ -166,6 +197,8 @@ def api_create_window():
     opened_now = "start_at" not in data
     v = apply_changes({"id": new_id(), "note": ""}, {"start_at": now(), "end_at": "", **data})
     with live.lock, connection() as conn:
+        if not v["end_at"] and has_window_sensor(conn, v["sensor"]):
+            abort(409, "err.window_sensor")
         if not v["end_at"] and other_window_open(conn, v["sensor"]):
             abort(409, "err.already_open")
         save_window(conn, v)
@@ -173,8 +206,7 @@ def api_create_window():
         if not v["end_at"]:
             thermostat_on_open(conn, v)
     if not v["end_at"]:
-        notify_window("opened", v)
-        publish_open_windows()
+        announce("opened", v)
     if opened_now:
         read_instantly(v["start_at"])  # the reading at opening time is the reference (max.)
     return jsonify(with_name(v, read_config())), 201
@@ -187,6 +219,8 @@ def api_edit_window(id_):
         v = get_window(conn, id_)
         was_open, previous = not v["end_at"], dict(v)
         v = apply_changes(v, data)
+        if was_open != (not v["end_at"]) and has_window_sensor(conn, v["sensor"]):
+            abort(409, "err.window_sensor")   # past openings can be corrected, but only the sensor opens and closes
         if not v["end_at"] and other_window_open(conn, v["sensor"], exclude=id_):
             abort(409, "err.already_open")
         save_window(conn, v)
@@ -204,14 +238,11 @@ def api_close_window(id_):
         v = get_window(conn, id_)
         closed_now = not v["end_at"]
         if closed_now:
-            previous = dict(v)
-            v["end_at"] = max(now(), v["start_at"])
-            save_window(conn, v)
-            log_window(conn, "close", previous, v)
-            thermostat_on_close(conn, v)
+            if has_window_sensor(conn, v["sensor"]):
+                abort(409, "err.window_sensor")
+            v = finish_window(conn, v, now())
     if closed_now:
-        notify_window("closed", v)
-        publish_open_windows()
+        announce("closed", v)
         read_instantly(v["end_at"])
     return jsonify(with_name(v, read_config()))
 

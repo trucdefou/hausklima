@@ -19,7 +19,7 @@ function renderChangeLog(changes) {
   $('#log-table').innerHTML = `<thead><tr><th>${t('log.when')}</th><th>${t('log.who')}</th><th>${t('room')}</th><th>${t('log.what')}</th><th>${t('log.detail')}</th></tr></thead><tbody>` +
     (changes.length ? changes.map(c => `<tr>
       <td class="text-nowrap">${fmtDateTime(c.timestamp)}</td>
-      <td class="fw-semibold">${esc(c.username || '–')}</td>
+      <td class="fw-semibold">${esc(c.username || t('sensor'))}</td>
       <td>${roomLabel(c.sensor)}</td>
       <td>${t(`log.${c.entity}_${c.action}`)}</td>
       <td>${esc(changeDetail(c))}</td>

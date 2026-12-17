@@ -19,6 +19,7 @@ The sensors publish their readings to Zigbee2MQTT. The dashboard receives them o
 - Shows the current temperature and humidity of each sensor, plus outdoor conditions (Open-Meteo, based on the configured location).
 - Stores readings every N minutes (configurable from the dashboard) and charts them by date range, with zoom.
 - Logs when windows are opened and closed, and changes to thermostats, with a change log of which user made each one.
+- Opens and closes the window of a room by itself with a Zigbee contact sensor (for example SONOFF SNZB-04P), linked in Settings → Sensors.
 - Sends Telegram messages through your own bot when a window is opened or closed, when the humidity or temperature of a room leaves the recommended range, or when a sensor is disconnected or stops sending data. Each one can be turned on or off (Settings → Notifications).
 - Warns in the top bar when a sensor stops reporting, with signal status and an outage log in Settings.
 - Shows house metrics: humidity loss and recovery, cooling, and energy per m² from the annual heating bill, for a house or an apartment.

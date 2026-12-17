@@ -370,4 +370,13 @@ I18N.en = {
   'manual.saved': 'Reading added', 'manual.none_available': 'First create a manual sensor in Settings.',
   'manual.switch_manual': 'switch to manual', 'manual.link': 'Link to Zigbee sensor', 'manual.linked': 'Sensor linked: history moved to the Zigbee sensor', 'manual.switched': 'Sensor switched to manual', 'manual.confirm_link': 'Link "{n}" to sensor {d}? Readings and name move to the Zigbee sensor.', 'manual.confirm_switch': 'Switch "{n}" to manual? History is kept.', 'err.invalid_target': 'Invalid Zigbee sensor', 'err.not_automatic': 'That sensor is not automatic', 'err.not_manual': 'That sensor is not a manual one', 'err.missing_name': 'Name is missing', 'err.temp_invalid': 'Invalid temperature',
   'err.invalid_humidity': 'Invalid humidity (0–100)',
+  'contact.window': 'Window',
+  'contact.open': 'Window open · {d}',
+  'contact.closed': 'Window closed',
+  'contact.closed_short': 'Closed',
+  'contact.detected': 'Detected by a sensor',
+  'contact.title': 'Window sensors',
+  'contact.help': 'Choose the room of each sensor. From then on the sensor logs the opening and the closing, and the button of the dashboard disappears. With several sensors, the window counts as open if any of them is.',
+  'contact.no_room': 'No room',
+  'err.window_sensor': 'The window of that room is opened and closed by a sensor',
 };

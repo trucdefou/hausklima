@@ -370,4 +370,13 @@ I18N.de = {
   'manual.saved': 'Messwert gespeichert', 'manual.none_available': 'Lege zuerst unter Einstellungen einen manuellen Sensor an.',
   'manual.switch_manual': 'auf manuell umstellen', 'manual.link': 'Mit Zigbee-Sensor verknüpfen', 'manual.linked': 'Sensor verknüpft: Verlauf wurde auf den Zigbee-Sensor übertragen', 'manual.switched': 'Sensor auf manuell umgestellt', 'manual.confirm_link': '„{n}“ mit Sensor {d} verknüpfen? Messwerte und Name gehen auf den Zigbee-Sensor über.', 'manual.confirm_switch': '„{n}“ auf manuell umstellen? Der Verlauf bleibt erhalten.', 'err.invalid_target': 'Ungültiger Zigbee-Sensor', 'err.not_automatic': 'Dieser Sensor ist nicht automatisch', 'err.not_manual': 'Dieser Sensor ist nicht manuell', 'err.missing_name': 'Name fehlt', 'err.temp_invalid': 'Ungültige Temperatur',
   'err.invalid_humidity': 'Ungültige Luftfeuchte (0–100)',
+  'contact.window': 'Fenster',
+  'contact.open': 'Fenster offen · {d}',
+  'contact.closed': 'Fenster geschlossen',
+  'contact.closed_short': 'Geschlossen',
+  'contact.detected': 'Von einem Sensor erkannt',
+  'contact.title': 'Fenstersensoren',
+  'contact.help': 'Wähle den Raum jedes Sensors. Ab dann erfasst der Sensor das Öffnen und Schließen, und die Schaltfläche im Dashboard verschwindet. Bei mehreren Sensoren gilt das Fenster als offen, wenn einer offen ist.',
+  'contact.no_room': 'Kein Raum',
+  'err.window_sensor': 'Das Fenster dieses Raums wird von einem Sensor geöffnet und geschlossen',
 };

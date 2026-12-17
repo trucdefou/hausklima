@@ -32,6 +32,17 @@ CREATE TABLE IF NOT EXISTS windows (
 );
 CREATE INDEX IF NOT EXISTS windows_by_start ON windows (start_at);
 
+-- Contact sensors of the windows and the last thing each one sent. The room with one is opened and closed by it
+CREATE TABLE IF NOT EXISTS window_sensors (
+    id           TEXT PRIMARY KEY,            -- IEEE address
+    room         TEXT NOT NULL DEFAULT '',    -- '' while it is not linked to any
+    is_open      INTEGER,                     -- NULL until it sends something
+    changed_at   TEXT,
+    last_reading TEXT,
+    battery      INTEGER,
+    linkquality  INTEGER
+);
+
 -- Thermostat level of each room: every row is a change and holds until the next one
 CREATE TABLE IF NOT EXISTS thermostats (
     id         TEXT PRIMARY KEY,

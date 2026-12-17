@@ -38,6 +38,7 @@ import settings
 import telegram_notify
 import thermostats
 import weather
+import window_sensors
 import windows
 from common import DATA_DIR
 from database import DB_PATH, init_db
@@ -85,7 +86,7 @@ app.config.update(
 auth.init(DATA_DIR, os.environ.get("PANEL_PASSWORD", ""))
 internal_api.climate_db = DB_PATH
 for module in (access, rooms, manual_sensors, windows, thermostats, change_log, metrics, plants, electricity, consumption,
-               energy, weather, exports, settings, oauth_web, internal_api):
+               energy, weather, window_sensors, exports, settings, oauth_web, internal_api):
     app.register_blueprint(module.blueprint)
 
 

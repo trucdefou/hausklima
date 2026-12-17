@@ -39,7 +39,7 @@ async function loadWindows() {
       <td class="tabular col-effect">${windowEffect(v.impact)}</td>
       <td class="note"><span class="note-short" title="${esc(v.note)}">${esc(v.note)}</span></td>
       <td class="text-end col-actions">
-        ${v.end_at ? '' : `<button class="btn btn-sm btn-warning" data-close="${esc(v.id)}">${t('close_btn')}</button>`}
+        ${v.end_at || state.sensors.find(s => s.id === v.sensor)?.window_sensor ? '' : `<button class="btn btn-sm btn-warning" data-close="${esc(v.id)}">${t('close_btn')}</button>`}
         ${editButton('edit', v.id)}
         ${deleteButton('delete', v.id)}
       </td></tr>`).join('')

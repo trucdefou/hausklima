@@ -36,6 +36,7 @@ def api_delete_manual(id_):
             n = conn.execute("DELETE FROM readings WHERE sensor = ?", (id_,)).rowcount
             conn.execute("DELETE FROM windows WHERE sensor = ?", (id_,))
             conn.execute("DELETE FROM thermostats WHERE sensor = ?", (id_,))
+            conn.execute("UPDATE window_sensors SET room = '' WHERE room = ?", (id_,))
         cfg["manual_sensors"].remove(id_)
         cfg["rooms"].pop(id_, None)
         save_config(cfg)
@@ -49,6 +50,7 @@ def move_history(conn, source, target):
         conn.execute(f"UPDATE OR IGNORE {table} SET sensor = ? WHERE sensor = ?", (target, source))
         conn.execute(f"DELETE FROM {table} WHERE sensor = ?", (source,))
     conn.execute("UPDATE windows SET sensor = ? WHERE sensor = ?", (target, source))
+    conn.execute("UPDATE window_sensors SET room = ? WHERE room = ?", (target, source))
 
 
 @blueprint.post("/api/manual_sensors/<id_>/automatic")

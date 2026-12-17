@@ -10,6 +10,7 @@ from csv_files import CSV_FILES, csv_text
 from database import connection
 from electricity import plug_names
 from plants import plant_names_by_sensor
+from window_sensors import window_sensor_names
 
 # file -> (table, order)
 EXPORTED_TABLES = {
@@ -38,10 +39,10 @@ blueprint = Blueprint("exports", __name__)
 def api_export_zip():
     """All database tables, unfiltered, in a ZIP with one CSV per table."""
     cfg, lang = read_config(), requested_lang()
-    plugs, plant_name = plug_names(lang), plant_names_by_sensor()
+    plugs, plant_name, contacts = plug_names(lang), plant_names_by_sensor(), window_sensor_names(cfg, lang)
 
     def room_name(row):
-        return (plugs.get(row["sensor"]) or name_of(row["sensor"], cfg, lang)) if row["sensor"] else ""
+        return (plugs.get(row["sensor"]) or contacts.get(row["sensor"]) or name_of(row["sensor"], cfg, lang)) if row["sensor"] else ""
 
     # Tables that get a column with the name of what a column identifies: (its column, the new one, its value)
     named = {"plant_readings": ("sensor", "plant", lambda row: plant_name(row["sensor"], row["timestamp"])),
