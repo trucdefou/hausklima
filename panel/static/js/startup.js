@@ -12,18 +12,11 @@ async function refresh() {
   translatePage();
   saveLang();
   applyTheme(readTheme());
-  $('#t-until').value = $('#v-until').value = dateInput(new Date());
-  $('#t-since').value = dateInput(new Date(Date.now() - 6 * DAY));
-  $('#v-since').value = dateInput(new Date(Date.now() - 29 * DAY));
-  $('#tm-until').value = dateInput(new Date());
-  $('#tm-since').value = dateInput(new Date(Date.now() - 29 * DAY));
-  $('#pl-until').value = dateInput(new Date());
-  $('#pl-since').value = dateInput(new Date(Date.now() - 6 * DAY));
-  $('#pw-until').value = dateInput(new Date());
-  $('#pw-since').value = dateInput(new Date(Date.now() - 6 * DAY));
+  initPresets();
   $('#en-until').value = dateInput(new Date());
   $('#en-since').value = `${new Date().getFullYear()}-01-01`;
   if (!location.hash && readSpace() !== 'home') history.replaceState(null, '', '#' + SPACES[readSpace()].tabs[0]);   // reopen where it was left
+  adoptPanelSnapshot();
   showSection(currentTab());   // the menu and the outlines of the tab are visible while the first data arrives
   if (currentTab() !== 'settings') updateTitle();   // the section of Settings depends on the user, not known yet
   try {

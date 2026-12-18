@@ -6,6 +6,8 @@ const powerDraws = {};            // tab -> arguments of its last drawPower()
 const fmtWatts = v => `${num(v, v != null && Math.abs(v) < 100 ? 1 : 0)} W`;
 const fmtKwh = v => `${num(v, 2)} kWh`;
 const fmtCost = v => v == null ? '' : `${num(v, 2)} €`;   // the server applies the price of each day
+// The same, counting to the new value when it changes (counters.js); key names the value on the page
+const countWatts = (key, v) => `${count(key, v, v != null && Math.abs(v) < 100 ? 1 : 0)} W`;
 const plugStale = p => p.connection === 'offline' || !p.last_reading || Date.now() - new Date(p.last_reading) > PLUG_STALE_MS;
 
 function plugCard(p) {
@@ -13,11 +15,11 @@ function plugCard(p) {
   const status = stale ? noSignalBadge()
     : p.state ? `<span class="badge ${p.state === 'ON' ? 'text-bg-success' : 'text-bg-secondary'}">${t(p.state === 'ON' ? 'power.on' : 'power.off')}</span>` : '';
   const energy = ['today', 'yesterday', 'month'].map(k =>
-    `<div class="col"><div class="text-body-secondary">${t('power.' + k)}</div><div class="fw-semibold tabular">${fmtKwh(p['energy_' + k])}</div><div class="tabular">${fmtCost(p['cost_' + k])}</div></div>`).join('');
+    `<div class="col"><div class="text-body-secondary">${t('power.' + k)}</div><div class="fw-semibold tabular">${count(`plug-kwh-${k}-${p.id}`, p['energy_' + k], 2)} kWh</div><div class="tabular">${p['cost_' + k] == null ? '' : `${count(`plug-cost-${k}-${p.id}`, p['cost_' + k], 2)} €`}</div></div>`).join('');
   return `<div class="col"><div class="card h-100 card-room" style="border-top-color:${colorPlug[p.id]}">
     <div class="card-body d-flex flex-column">
       <div class="d-flex align-items-center flex-wrap gap-2 fw-semibold"><i class="cil-bolt"></i><span class="text-truncate">${esc(p.name)}</span><span class="ms-auto">${status}</span></div>
-      <div class="temp-large my-2${stale ? ' text-body-secondary' : ''}">${fmtWatts(p.power)}</div>
+      <div class="temp-large my-2${stale ? ' text-body-secondary' : ''}">${countWatts('plug-w-' + p.id, p.power)}</div>
       <div class="small text-body-secondary tabular">${num(p.voltage, 0)} V · ${num(p.current, 2)} A</div>
       <div class="small text-body-secondary">${p.last_reading ? t('last_reading', { h: ago(p.last_reading) }) : t('no_readings')}</div>
       <div class="row g-2 small mt-auto pt-3">${energy}</div>
@@ -46,6 +48,7 @@ async function loadPowerPanel() {
 }
 
 async function loadPowerHistory() {
+  syncPreset('pw');
   const p = paramsRange('#pw-since', '#pw-until');
   if ($('#pw-plug').value) p.set('sensors', $('#pw-plug').value);
   $('#pw-download').href = '/api/power_readings.csv?' + p + '&lang=' + lang;
@@ -54,7 +57,6 @@ async function loadPowerHistory() {
     drawPower('powerhistory', data, ['chart-power-history', range], ['chart-energy-history', range]);
   } catch (err) { toast(err.message); }
 }
-$('#pw-apply').addEventListener('click', loadPowerHistory);
 
 // Energy and cost under each tariff, newest first; with several plugs, one line for each below the total
 async function loadPowerPeriods() {

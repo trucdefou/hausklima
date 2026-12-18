@@ -25,7 +25,7 @@ function renderAccess() {
       <td><select class="form-select form-select-sm w-auto" data-user-role aria-label="${esc(t('access.role'))}"${off}>${roleOptions(u.role)}</select></td>
       <td><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" data-user-active aria-label="${esc(t('access.active'))}"${u.active ? ' checked' : ''}${off}></div></td>
       <td class="text-nowrap">${esc(fmtEpoch(u.last_login))}</td>
-      <td class="text-end text-nowrap">${own ? '' : `<button type="button" class="btn btn-sm btn-ghost-secondary" data-user-password title="${esc(t('access.reset'))}" aria-label="${esc(t('access.reset'))}"><i class="cil-lock-locked"></i></button><button type="button" class="btn btn-sm btn-ghost-danger" data-user-delete title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>`}</td></tr>`;
+      <td class="text-end text-nowrap">${own ? '' : `<button type="button" class="btn btn-sm btn-ghost-secondary" data-user-password title="${esc(t('access.reset'))}" aria-label="${esc(t('access.reset'))}"><i class="cil-lock-locked"></i></button><button type="button" class="btn btn-sm btn-ghost-danger" data-hold data-user-delete title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>`}</td></tr>`;
   }).join('');
   const others = usersData.access.filter(a => a.username !== account.user.username);
   $('#ac-others').hidden = !others.length;

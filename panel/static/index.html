@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
-<meta name="theme-color" content="#6366f1">
+<meta name="theme-color" content="#2a2d35">
 <script>
   // Applies the theme before painting to avoid flicker
   (() => {
@@ -15,10 +15,18 @@
     try { t = localStorage.getItem('theme') || 'auto'; } catch (e) {}
     const real = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
     document.documentElement.setAttribute('data-coreui-theme', real);
+    let app = 'grafito';
+    try { app = localStorage.getItem('appTheme') || app; } catch (e) {}
+    document.documentElement.setAttribute('data-app-theme', app);
+    // A reload starts at the top: the browser would scroll back while the page is still short (data still coming) and
+    // then everything would jump as the content arrives
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   })();
 </script>
 <link rel="stylesheet" href="/static/vendor/coreui/coreui.min.css">
 <link rel="stylesheet" href="/static/vendor/icons/css/free.min.css">
+<!-- The icon font, asked for at once (the same address the stylesheet uses), so the icons are there from the first paint -->
+<link rel="preload" href="/static/vendor/icons/fonts/CoreUI-Icons-Free.ttf?64h6xh" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/static/vendor/flatpickr/flatpickr.min.css">
 <link rel="stylesheet" href="/static/css/app.css">
 </head>
@@ -88,8 +96,20 @@
       <button class="header-toggler" type="button" id="toggle-sidebar" style="margin-inline-start:-14px" data-i18n-aria="menu">
         <i class="cil-menu fs-4"></i>
       </button>
-      <ul class="header-nav d-none d-sm-flex">
-        <li class="nav-item"><span class="nav-link fw-semibold text-body" id="title-tab"></span></li>
+      <ul class="header-nav" style="min-width:0">
+        <li class="nav-item d-none d-md-block" style="min-width:0"><span class="nav-link fw-semibold text-body text-truncate" id="title-tab"></span></li>
+        <!-- On a phone the bottom bar names the tab: the header switches the space instead -->
+        <li class="nav-item dropdown d-md-none" style="min-width:0">
+          <button class="btn btn-link nav-link fw-semibold text-body text-decoration-none d-flex align-items-center gap-2 px-0" type="button"
+                  data-coreui-toggle="dropdown" aria-expanded="false" data-i18n-aria="space.choose" style="min-width:0">
+            <i class="fs-5" data-space-icon></i><span class="text-truncate" data-space-title></span><i class="cil-chevron-bottom space-chevron"></i>
+          </button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item py-2" href="#panel" data-space-link="home"><i class="cil-home me-2"></i><span data-i18n="app.title"></span></a></li>
+            <li><a class="dropdown-item py-2" href="#plants" data-space-link="plants"><i class="cil-leaf me-2"></i><span data-i18n="space.plants"></span></a></li>
+            <li><a class="dropdown-item py-2" href="#power" data-space-link="power"><i class="cil-bolt me-2"></i><span data-i18n="space.power"></span></a></li>
+          </ul>
+        </li>
       </ul>
       <ul class="header-nav ms-auto">
         <li class="nav-item d-none d-md-flex align-items-center text-body-secondary small" id="time-outdoor"></li>
@@ -125,18 +145,23 @@
           </ul>
         </li>
         <li class="nav-item dropdown">
-          <button class="btn btn-link nav-link py-2 px-2 d-flex align-items-center" type="button" data-coreui-toggle="dropdown" aria-expanded="false" data-i18n-aria="theme.title">
+          <button class="btn btn-link nav-link py-2 px-2 d-flex align-items-center" type="button" data-coreui-toggle="dropdown" data-coreui-auto-close="outside" aria-expanded="false" data-i18n-aria="theme.title">
             <i class="fs-5" id="icon-theme"></i>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end" style="--cui-dropdown-min-width:8rem">
-            <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="light"><i class="cil-sun"></i> <span data-i18n="theme.light"></span></button></li>
-            <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="dark"><i class="cil-moon"></i> <span data-i18n="theme.dark"></span></button></li>
-            <li><button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme="auto"><i class="cil-contrast"></i> <span data-i18n="theme.auto"></span></button></li>
+          <ul class="dropdown-menu dropdown-menu-end" style="--cui-dropdown-min-width:14rem">
+            <li class="px-3 pt-1 pb-2"><div class="btn-group btn-group-sm w-100 theme-modes" role="group" data-segmented data-i18n-aria="theme.title">
+              <button class="btn btn-outline-secondary" type="button" data-theme="light"><i class="cil-sun me-1"></i><span data-i18n="theme.light"></span></button>
+              <button class="btn btn-outline-secondary" type="button" data-theme="dark"><i class="cil-moon me-1"></i><span data-i18n="theme.dark"></span></button>
+              <button class="btn btn-outline-secondary" type="button" data-theme="auto"><i class="cil-contrast me-1"></i><span data-i18n="theme.auto"></span></button>
+            </div></li>
             <li><hr class="dropdown-divider"></li>
             <li><h6 class="dropdown-header" data-i18n="palette.title"></h6></li>
             <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="classic"><span data-i18n="palette.classic"></span><span class="text-nowrap" data-swatches></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="balanced"><span data-i18n="palette.balanced"></span><span class="text-nowrap" data-swatches></span></button></li>
             <li><button class="dropdown-item d-flex align-items-center justify-content-between gap-3" type="button" data-palette="vivid"><span data-i18n="palette.vivid"></span><span class="text-nowrap" data-swatches></span></button></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><h6 class="dropdown-header" data-i18n="app_theme.title"></h6></li>
+            <li id="app-themes"></li>
           </ul>
         </li>
       </ul>
@@ -150,18 +175,39 @@
       <!-- PANEL -->
       <section id="tab-panel">
         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-5 g-3" id="cards"></div>
-        <div class="d-flex justify-content-end flex-wrap gap-2 mt-3">
-          <button class="btn btn-primary btn-sm" data-save-now><i class="cil-save me-1"></i><span data-i18n="panel.log_now"></span></button>
-          <button class="btn btn-outline-secondary btn-sm" id="p-manual"><i class="cil-plus me-1"></i><span data-i18n="panel.log_past"></span></button>
+        <script>
+          // The cards of the last visit, painted before anything else (dashboard.js, savePanelSnapshot)
+          (() => {
+            if (location.hash && !/^#panel\b/.test(location.hash)) return;
+            try {
+              const snap = JSON.parse(localStorage.getItem('panelSnapshot')), l = localStorage.getItem('lang');
+              if (!snap?.html || (l && l !== snap.lang)) return;
+              const cards = document.getElementById('cards');
+              cards.innerHTML = snap.html;
+              cards.classList.add('stale');
+              cards.inert = true;
+              cards.parentElement.classList.add('no-entry');   // already in place: it does not rise in
+            } catch (e) {}
+          })();
+        </script>
+        <!-- One button to record: it opens the two choices, the current temperature or a past window opening -->
+        <div class="d-flex justify-content-end mt-3">
+          <div class="dropdown">
+            <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-coreui-toggle="dropdown" aria-expanded="false"><i class="cil-plus me-1"></i><span data-i18n="panel.record"></span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><button class="dropdown-item d-flex align-items-center gap-2 py-2" type="button" data-save-now><i class="cil-save"></i><span data-i18n="panel.log_now"></span></button></li>
+              <li><button class="dropdown-item d-flex align-items-center gap-2 py-2" type="button" id="p-manual"><i class="cil-window"></i><span data-i18n="panel.log_past"></span></button></li>
+            </ul>
+          </div>
         </div>
         <div class="card mt-3 mb-4">
           <div class="card-header d-flex align-items-center flex-wrap gap-2">
             <strong data-i18n="panel.last24"></strong>
-            <div class="ms-auto" data-controls="chart-panel"></div>
+            <div class="flex-grow-1" data-controls="chart-panel"></div>
           </div>
           <div class="card-body">
             <div class="chart"><canvas id="chart-panel"></canvas></div>
-            <div class="small text-body-secondary mt-2"><span data-i18n="chart.help"></span> · <span data-i18n="panel.bands"></span> <span data-i18n="chart.help_thermo"></span></div>
+            <div class="chart-help-row"><button type="button" class="btn btn-sm btn-ghost-secondary" data-chart-help data-i18n-title="chart.help_label" data-i18n-aria="chart.help_label"><i class="cil-info"></i></button></div>
           </div>
         </div>
         <div class="card mb-4">
@@ -183,27 +229,28 @@
 
       <!-- TEMPERATURES -->
       <section id="tab-temperatures" hidden>
-        <div class="card mb-4">
-          <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
-          <div class="card-body">
-            <div class="row g-3 align-items-end">
-              <div class="col-6 col-md-3"><label class="form-label" for="t-since" data-i18n="since"></label><input type="date" class="form-control" id="t-since"></div>
-              <div class="col-6 col-md-3"><label class="form-label" for="t-until" data-i18n="until"></label><input type="date" class="form-control" id="t-until"></div>
-              <div class="col-12 col-md-6 d-flex gap-2">
-                <button class="btn btn-primary" id="t-apply" data-i18n="filter"></button>
-                <a class="btn btn-outline-secondary" id="t-download"><i class="cil-cloud-download me-1"></i>CSV</a>
-              </div>
+        <!-- The filters live in the chart's Controls panel: moved there each time the controls are drawn -->
+        <div hidden><div class="ctl-filters" data-filter="t" data-controls-extra="chart-temp">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <div class="d-flex flex-wrap gap-2 position-relative" role="group" data-presets data-segmented data-i18n-aria="period.period"></div>
+              <span class="small text-body-secondary tabular" data-preset-range></span>
+              <a class="btn btn-sm btn-outline-secondary ms-auto" id="t-download"><i class="cil-cloud-download me-1"></i>CSV</a>
             </div>
-            <div class="d-flex flex-wrap gap-3 mt-3" id="t-sensors"></div>
+            <div class="row g-3 align-items-end">
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="t-since" data-i18n="since"></label><input type="date" class="form-control" id="t-since"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="t-until" data-i18n="until"></label><input type="date" class="form-control" id="t-until"></div>
+            </div>
+            <div class="d-flex flex-wrap gap-3 mt-2" id="t-sensors"></div>
           </div>
-        </div>
+        </div></div>
         <div class="card mb-4">
           <div class="card-header d-flex align-items-center flex-wrap gap-2">
             <div class="flex-grow-1" data-controls="chart-temp"></div>
           </div>
           <div class="card-body">
             <div class="chart"><canvas id="chart-temp"></canvas></div>
-            <div class="small text-body-secondary mt-2"><span data-i18n="chart.help"></span> · <span data-i18n="panel.bands"></span> <span data-i18n="chart.help_thermo"></span></div>
+            <div class="chart-help-row"><button type="button" class="btn btn-sm btn-ghost-secondary" data-chart-help data-i18n-title="chart.help_label" data-i18n-aria="chart.help_label"><i class="cil-info"></i></button></div>
           </div>
           <div class="card-footer"><div class="row g-3" id="t-summary"></div></div>
         </div>
@@ -221,17 +268,18 @@
 
       <!-- WINDOWS -->
       <section id="tab-windows" hidden>
-        <div class="card mb-4">
+        <div class="card mb-4" data-filter="v">
           <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
           <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap gap-2 position-relative" role="group" data-presets data-segmented data-i18n-aria="period.period"></div>
+              <span class="small text-body-secondary tabular" data-preset-range></span>
+              <a class="btn btn-sm btn-outline-secondary ms-auto" id="v-download"><i class="cil-cloud-download me-1"></i>CSV</a>
+            </div>
             <div class="row g-3 align-items-end">
-              <div class="col-6 col-md-3"><label class="form-label" for="v-since" data-i18n="since"></label><input type="date" class="form-control" id="v-since"></div>
-              <div class="col-6 col-md-3"><label class="form-label" for="v-until" data-i18n="until"></label><input type="date" class="form-control" id="v-until"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="v-since" data-i18n="since"></label><input type="date" class="form-control" id="v-since"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="v-until" data-i18n="until"></label><input type="date" class="form-control" id="v-until"></div>
               <div class="col-12 col-md-3"><label class="form-label" for="v-sensor" data-i18n="room"></label><select class="form-select" id="v-sensor"></select></div>
-              <div class="col-12 col-md-3 d-flex gap-2">
-                <button class="btn btn-primary" id="v-apply" data-i18n="filter"></button>
-                <a class="btn btn-outline-secondary" id="v-download"><i class="cil-cloud-download me-1"></i>CSV</a>
-              </div>
             </div>
           </div>
         </div>
@@ -239,27 +287,28 @@
         <div class="card mb-4">
           <div class="card-header d-flex align-items-center flex-wrap gap-2">
             <strong data-i18n="window.title"></strong>
-            <button class="btn btn-primary btn-sm ms-auto" id="v-new"><i class="cil-plus me-1"></i><span data-i18n="window.manual"></span></button>
+            <button class="btn btn-outline-primary btn-sm ms-auto btn-compact" id="v-new" data-i18n-title="window.manual" data-i18n-aria="window.manual"><i class="cil-plus"></i><span class="d-none d-md-inline ms-1" data-i18n="window.manual"></span></button>
           </div>
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 tabular" id="v-table"></table>
+            <table class="table table-hover align-middle mb-0 tabular swipe-table" id="v-table" data-swipe-rows></table>
           </div>
         </div>
       </section>
 
       <!-- THERMOSTATS -->
       <section id="tab-thermostats" hidden>
-        <div class="card mb-4">
+        <div class="card mb-4" data-filter="tm">
           <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
           <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap gap-2 position-relative" role="group" data-presets data-segmented data-i18n-aria="period.period"></div>
+              <span class="small text-body-secondary tabular" data-preset-range></span>
+              <a class="btn btn-sm btn-outline-secondary ms-auto" id="tm-download"><i class="cil-cloud-download me-1"></i>CSV</a>
+            </div>
             <div class="row g-3 align-items-end">
-              <div class="col-6 col-md-3"><label class="form-label" for="tm-since" data-i18n="since"></label><input type="date" class="form-control" id="tm-since"></div>
-              <div class="col-6 col-md-3"><label class="form-label" for="tm-until" data-i18n="until"></label><input type="date" class="form-control" id="tm-until"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="tm-since" data-i18n="since"></label><input type="date" class="form-control" id="tm-since"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="tm-until" data-i18n="until"></label><input type="date" class="form-control" id="tm-until"></div>
               <div class="col-12 col-md-3"><label class="form-label" for="tm-sensor" data-i18n="room"></label><select class="form-select" id="tm-sensor"></select></div>
-              <div class="col-12 col-md-3 d-flex gap-2">
-                <button class="btn btn-primary" id="tm-apply" data-i18n="filter"></button>
-                <a class="btn btn-outline-secondary" id="tm-download"><i class="cil-cloud-download me-1"></i>CSV</a>
-              </div>
             </div>
           </div>
         </div>
@@ -293,17 +342,18 @@
 
       <!-- PLANT HISTORY -->
       <section id="tab-planthistory" hidden>
-        <div class="card mb-4">
+        <div class="card mb-4" data-filter="pl">
           <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
           <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap gap-2 position-relative" role="group" data-presets data-segmented data-i18n-aria="period.period"></div>
+              <span class="small text-body-secondary tabular" data-preset-range></span>
+              <a class="btn btn-sm btn-outline-secondary ms-auto" id="pl-download"><i class="cil-cloud-download me-1"></i>CSV</a>
+            </div>
             <div class="row g-3 align-items-end">
-              <div class="col-6 col-md-3"><label class="form-label" for="pl-since" data-i18n="since"></label><input type="date" class="form-control" id="pl-since"></div>
-              <div class="col-6 col-md-3"><label class="form-label" for="pl-until" data-i18n="until"></label><input type="date" class="form-control" id="pl-until"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="pl-since" data-i18n="since"></label><input type="date" class="form-control" id="pl-since"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="pl-until" data-i18n="until"></label><input type="date" class="form-control" id="pl-until"></div>
               <div class="col-12 col-md-3"><label class="form-label" for="pl-plant" data-i18n="plant.plant"></label><select class="form-select" id="pl-plant"></select></div>
-              <div class="col-12 col-md-3 d-flex gap-2">
-                <button class="btn btn-primary" id="pl-apply" data-i18n="filter"></button>
-                <a class="btn btn-outline-secondary" id="pl-download"><i class="cil-cloud-download me-1"></i>CSV</a>
-              </div>
             </div>
             <div class="small text-body-secondary mt-3" data-i18n="plant.ref_help"></div>
           </div>
@@ -354,17 +404,18 @@
 
       <!-- POWER HISTORY -->
       <section id="tab-powerhistory" hidden>
-        <div class="card mb-4">
+        <div class="card mb-4" data-filter="pw">
           <div class="card-header"><i class="cil-filter me-2"></i><strong data-i18n="filters"></strong></div>
           <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap gap-2 position-relative" role="group" data-presets data-segmented data-i18n-aria="period.period"></div>
+              <span class="small text-body-secondary tabular" data-preset-range></span>
+              <a class="btn btn-sm btn-outline-secondary ms-auto" id="pw-download"><i class="cil-cloud-download me-1"></i>CSV</a>
+            </div>
             <div class="row g-3 align-items-end">
-              <div class="col-6 col-md-3"><label class="form-label" for="pw-since" data-i18n="since"></label><input type="date" class="form-control" id="pw-since"></div>
-              <div class="col-6 col-md-3"><label class="form-label" for="pw-until" data-i18n="until"></label><input type="date" class="form-control" id="pw-until"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="pw-since" data-i18n="since"></label><input type="date" class="form-control" id="pw-since"></div>
+              <div class="col-6 col-md-3" data-custom><label class="form-label" for="pw-until" data-i18n="until"></label><input type="date" class="form-control" id="pw-until"></div>
               <div class="col-12 col-md-3"><label class="form-label" for="pw-plug" data-i18n="power.plug"></label><select class="form-select" id="pw-plug"></select></div>
-              <div class="col-12 col-md-3 d-flex gap-2">
-                <button class="btn btn-primary" id="pw-apply" data-i18n="filter"></button>
-                <a class="btn btn-outline-secondary" id="pw-download"><i class="cil-cloud-download me-1"></i>CSV</a>
-              </div>
             </div>
           </div>
         </div>
@@ -399,47 +450,51 @@
 
       <!-- PLANT ENCYCLOPEDIA -->
       <section id="tab-encyclopedia" hidden>
-        <div class="row g-4 mb-4">
-          <div class="col-lg-4">
-            <div class="card">
-              <div class="card-header"><i class="cil-book me-2"></i><strong id="pp-title" data-i18n="species.new"></strong></div>
-              <div class="card-body">
-                <form id="pp-form" class="d-flex flex-column gap-3">
-                  <div><label class="form-label" for="pp-name" data-i18n="species.name"></label><input class="form-control" id="pp-name" maxlength="60" required data-i18n-ph="species.name_ph"></div>
-                  <div><label class="form-label" for="pp-sci" data-i18n="species.scientific_name"></label><input class="form-control fst-italic" id="pp-sci" maxlength="80" data-i18n-ph="species.scientific_ph"></div>
-                  <div><label class="form-label" for="pp-notes" data-i18n="species.notes"></label><textarea class="form-control" id="pp-notes" rows="5" maxlength="4000" data-i18n-ph="species.notes_ph"></textarea></div>
-                  <div class="row g-2">
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-moisture-min"><span data-i18n="plant.moisture"></span> · <span data-i18n="plant.min"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-moisture-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-moisture-max"><span data-i18n="plant.moisture"></span> · <span data-i18n="plant.max"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-moisture-max"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-light-min"><span data-i18n="plant.light"></span> · <span data-i18n="plant.min"></span> (lux)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-light-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-light-max"><span data-i18n="plant.light"></span> · <span data-i18n="plant.max"></span> (lux)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-light-max"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-conductivity-min"><span data-i18n="plant.conductivity"></span> · <span data-i18n="plant.min"></span> (µS/cm)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-conductivity-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-conductivity-max"><span data-i18n="plant.conductivity"></span> · <span data-i18n="plant.max"></span> (µS/cm)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-conductivity-max"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-temperature-min"><span data-i18n="plant.temperature"></span> · <span data-i18n="plant.min"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-temperature-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-temperature-max"><span data-i18n="plant.temperature"></span> · <span data-i18n="plant.max"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-temperature-max"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-air_temperature-min"><span data-i18n="plant.air_temperature"></span> · <span data-i18n="plant.min"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_temperature-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-air_temperature-max"><span data-i18n="plant.air_temperature"></span> · <span data-i18n="plant.max"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_temperature-max"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-air_humidity-min"><span data-i18n="plant.air_humidity"></span> · <span data-i18n="plant.min"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_humidity-min"></div>
-                    <div class="col-6"><label class="form-label small mb-1" for="pp-air_humidity-max"><span data-i18n="plant.air_humidity"></span> · <span data-i18n="plant.max"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_humidity-max"></div>
-                  </div>
-                  <input type="hidden" id="pp-editing">
-                  <div class="d-flex gap-2">
-                    <button class="btn btn-primary" type="submit" id="pp-save" data-i18n="create"></button>
-                    <button class="btn btn-outline-secondary" type="button" id="pp-cancel" data-i18n="cancel" hidden></button>
-                  </div>
-                </form>
-                <p class="small text-body-secondary mt-3 mb-0" data-i18n="species.help"></p>
-              </div>
-            </div>
+        <div class="d-flex gap-2 mb-3">
+          <div class="input-group">
+            <span class="input-group-text"><i class="cil-search"></i></span>
+            <input type="search" class="form-control" id="pp-search" data-i18n-ph="species.search_ph" data-i18n-aria="search">
           </div>
-          <div class="col-lg-8">
-            <div class="input-group mb-3">
-              <span class="input-group-text"><i class="cil-search"></i></span>
-              <input type="search" class="form-control" id="pp-search" data-i18n-ph="species.search_ph" data-i18n-aria="search">
+          <button class="btn btn-primary text-nowrap" type="button" id="pp-new" aria-expanded="false" aria-controls="pp-panel"><i class="cil-plus me-1"></i><span data-i18n="species.new"></span></button>
+        </div>
+        <!-- The form only shows when a species is added, edited or copied -->
+        <div class="mb-4" id="pp-panel" hidden>
+          <div class="card">
+            <div class="card-header"><i class="cil-book me-2"></i><strong id="pp-title" data-i18n="species.new"></strong></div>
+            <div class="card-body">
+              <form id="pp-form">
+                <div class="row g-3">
+                  <div class="col-lg-5 d-flex flex-column gap-3">
+                    <div><label class="form-label" for="pp-name" data-i18n="species.name"></label><input class="form-control" id="pp-name" maxlength="60" required data-i18n-ph="species.name_ph"></div>
+                    <div><label class="form-label" for="pp-sci" data-i18n="species.scientific_name"></label><input class="form-control fst-italic" id="pp-sci" maxlength="80" data-i18n-ph="species.scientific_ph"></div>
+                    <div><label class="form-label" for="pp-notes" data-i18n="species.notes"></label><textarea class="form-control" id="pp-notes" rows="4" maxlength="4000" data-i18n-ph="species.notes_ph"></textarea></div>
+                  </div>
+                  <div class="col-lg-7"><div class="row g-2 align-items-end">
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-moisture-min"><span data-i18n="plant.moisture"></span> · <span data-i18n="plant.min"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-moisture-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-moisture-max"><span data-i18n="plant.moisture"></span> · <span data-i18n="plant.max"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-moisture-max"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-light-min"><span data-i18n="plant.light"></span> · <span data-i18n="plant.min"></span> (lux)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-light-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-light-max"><span data-i18n="plant.light"></span> · <span data-i18n="plant.max"></span> (lux)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-light-max"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-conductivity-min"><span data-i18n="plant.conductivity"></span> · <span data-i18n="plant.min"></span> (µS/cm)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-conductivity-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-conductivity-max"><span data-i18n="plant.conductivity"></span> · <span data-i18n="plant.max"></span> (µS/cm)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-conductivity-max"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-temperature-min"><span data-i18n="plant.temperature"></span> · <span data-i18n="plant.min"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-temperature-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-temperature-max"><span data-i18n="plant.temperature"></span> · <span data-i18n="plant.max"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-temperature-max"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-air_temperature-min"><span data-i18n="plant.air_temperature"></span> · <span data-i18n="plant.min"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_temperature-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-air_temperature-max"><span data-i18n="plant.air_temperature"></span> · <span data-i18n="plant.max"></span> (°C)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_temperature-max"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-air_humidity-min"><span data-i18n="plant.air_humidity"></span> · <span data-i18n="plant.min"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_humidity-min"></div>
+                      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="pp-air_humidity-max"><span data-i18n="plant.air_humidity"></span> · <span data-i18n="plant.max"></span> (%)</label><input type="number" step="any" class="form-control form-control-sm" id="pp-air_humidity-max"></div>
+                  </div></div>
+                </div>
+                <input type="hidden" id="pp-editing">
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                  <button class="btn btn-primary" type="submit" id="pp-save" data-i18n="create"></button>
+                  <button class="btn btn-outline-secondary" type="button" id="pp-cancel" data-i18n="cancel"></button>
+                  <p class="small text-body-secondary mb-0 ms-lg-3 flex-grow-1" style="flex-basis:16rem" data-i18n="species.help"></p>
+                </div>
+              </form>
             </div>
-            <div class="row row-cols-1 row-cols-md-2 g-3" id="pp-list"></div>
           </div>
         </div>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-4" id="pp-list"></div>
       </section>
 
       <!-- METER READINGS -->
@@ -492,7 +547,7 @@
 
       <!-- ENERGY -->
       <section id="tab-energy" hidden>
-        <div class="btn-group mb-4" role="group" id="en-view" data-i18n-aria="nav.energy">
+        <div class="btn-group mb-4" role="group" data-segmented id="en-view" data-i18n-aria="nav.energy">
           <button type="button" class="btn btn-outline-primary" data-view="heating"><i class="cil-fire me-1"></i><span data-i18n="energy.view_heating"></span></button>
           <button type="button" class="btn btn-outline-primary" data-view="water"><i class="cil-drop me-1"></i><span data-i18n="energy.view_water"></span></button>
           <button type="button" class="btn btn-outline-primary" data-view="annual"><i class="cil-bolt me-1"></i><span data-i18n="energy.title"></span></button>
@@ -569,7 +624,7 @@
             <div class="card mb-4">
               <div class="card-header d-flex align-items-center flex-wrap gap-2">
                 <strong data-i18n="energy.annual"></strong>
-                <div class="btn-group btn-group-sm ms-auto" role="group" id="mt-annual-view">
+                <div class="btn-group btn-group-sm ms-auto" role="group" data-segmented id="mt-annual-view">
                   <button type="button" class="btn btn-outline-secondary" data-view="consumption" data-i18n="energy.consumption_group"></button>
                   <button type="button" class="btn btn-outline-secondary" data-view="costs" data-i18n="energy.cost_group"></button>
                   <button type="button" class="btn btn-outline-secondary" data-view="building" data-i18n="energy.building_title"></button>
@@ -580,7 +635,7 @@
             <div class="card mb-4">
               <div class="card-header d-flex align-items-center flex-wrap gap-2">
                 <span><i class="cil-fire me-2"></i><strong data-i18n="heiz.title"></strong> <span class="small text-body-secondary" id="mt-heiz-sub"></span></span>
-                <div class="btn-group btn-group-sm ms-auto" role="group" id="mt-heiz-view">
+                <div class="btn-group btn-group-sm ms-auto" role="group" data-segmented id="mt-heiz-view">
                   <button type="button" class="btn btn-outline-secondary" data-view="home" data-i18n="heiz.home_view"></button>
                   <button type="button" class="btn btn-outline-secondary" data-view="building" data-i18n="energy.building_title"></button>
                 </div>
@@ -904,7 +959,7 @@
               <div><label class="form-label" for="tg-token" data-i18n="telegram.token"></label>
                 <div class="input-group">
                   <input type="password" class="form-control" id="tg-token" autocomplete="new-password" spellcheck="false">
-                  <button type="button" class="btn btn-outline-danger" id="tg-token-delete" hidden><i class="cil-trash me-1"></i><span data-i18n="delete"></span></button>
+                  <button type="button" class="btn btn-outline-danger" id="tg-token-delete" data-hold hidden><i class="cil-trash me-1"></i><span data-i18n="delete"></span></button>
                 </div>
                 <div class="form-text" data-i18n="telegram.token_help"></div></div>
               <div><label class="form-label" for="tg-chats" data-i18n="telegram.chats"></label>
@@ -1041,7 +1096,7 @@
               <div class="d-flex flex-wrap gap-2">
                 <button class="btn btn-primary" id="e-save" data-i18n="save"></button>
                 <button class="btn btn-outline-secondary" id="e-restore" data-i18n="benchmark.load"></button>
-                <button class="btn btn-outline-danger" id="e-delete" data-i18n="benchmark.delete"></button>
+                <button class="btn btn-outline-danger" id="e-delete" data-hold data-i18n="benchmark.delete"></button>
               </div>
             </div>
           </div>
@@ -1060,7 +1115,7 @@
               <div class="d-flex flex-wrap gap-2">
                 <button class="btn btn-primary" id="h-save" data-i18n="save"></button>
                 <button class="btn btn-outline-secondary" id="h-restore" data-i18n="heiz.restore"></button>
-                <button class="btn btn-outline-danger" id="h-delete" data-i18n="benchmark.delete"></button>
+                <button class="btn btn-outline-danger" id="h-delete" data-hold data-i18n="benchmark.delete"></button>
               </div>
             </div>
           </div>
@@ -1199,7 +1254,7 @@
         <input type="hidden" id="dlgp-id">
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-danger me-auto" id="dlgp-delete" hidden><i class="cil-trash me-1"></i><span data-i18n="delete"></span></button>
+        <button type="button" class="btn btn-outline-danger me-auto" id="dlgp-delete" data-hold hidden><i class="cil-trash me-1"></i><span data-i18n="delete"></span></button>
         <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal" data-i18n="cancel"></button>
         <button type="submit" class="btn btn-primary" data-i18n="save"></button>
       </div>
@@ -1224,6 +1279,27 @@
   </div>
 </div>
 
+<!-- Bottom bar on phones (navigation.js): the main tabs of the space and "More", which opens the sidebar -->
+<nav class="bottom-nav d-md-none" id="bottom-nav" data-i18n-aria="nav.bottom"></nav>
+<script>
+  // The header and the bottom bar as they were on the last visit, before the page is first painted (navigation.js,
+  // saveShell); the tab open now is the one marked in the bar
+  (() => {
+    try {
+      const snap = JSON.parse(localStorage.getItem('shellSnapshot')), l = localStorage.getItem('lang');
+      if (!snap?.items || (l && l !== snap.lang)) return;
+      for (const [sel, kind, value] of snap.items) document.querySelectorAll(sel).forEach(el => {
+        if (kind === 'html') el.innerHTML = value; else if (kind === 'text') el.textContent = value;
+        else if (kind === 'class') el.className = value; else el.hidden = value;
+      });
+      const links = [...document.querySelectorAll('#bottom-nav a')], hash = location.hash.split('/')[0];
+      if (hash) links.forEach(a => { const on = a.getAttribute('href') === hash; a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+      if (!hash || !links.some(a => a.getAttribute('href') === hash)) return;
+      document.querySelector('#bottom-nav [data-more]')?.classList.remove('active');
+    } catch (e) {}
+  })();
+</script>
+
 <!-- Toasts -->
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
 
@@ -1239,9 +1315,11 @@
 <script src="/static/js/i18n/en.js"></script>
 <script src="/static/js/i18n/de.js"></script>
 <script src="/static/js/common.js"></script>
+<script src="/static/js/counters.js"></script>
 <script src="/static/js/chart-screens.js"></script>
 <script src="/static/js/dates.js"></script>
 <script src="/static/js/ui.js"></script>
+<script src="/static/js/hold.js"></script>
 <script src="/static/js/skeleton.js"></script>
 <script src="/static/js/components.js"></script>
 <script src="/static/js/appearance.js"></script>
@@ -1267,6 +1345,9 @@
 <script src="/static/js/telegram.js"></script>
 <script src="/static/js/backups.js"></script>
 <script src="/static/js/access.js"></script>
+<script src="/static/js/presets.js"></script>
+<script src="/static/js/segments.js"></script>
+<script src="/static/js/swipe.js"></script>
 <script src="/static/js/startup.js"></script>
 </body>
 </html>

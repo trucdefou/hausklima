@@ -55,7 +55,7 @@ function scheduleLive() {
 
 function footerAndHeader() {
   const a = state.outdoor || {};
-  $('#time-outdoor').innerHTML = a.temperature != null ? `<i class="cil-location-pin me-1"></i>${esc(placeName().split(',')[0])} ${num(a.temperature)} °C` : '';
+  $('#time-outdoor').innerHTML = a.temperature != null ? `<i class="cil-location-pin me-1"></i>${esc(placeName().split(',')[0])} ${count('header-outdoor-t', a.temperature)} °C` : '';
   $('#footer-interval').textContent = state.interval_minutes ? t('footer.saving', { n: state.interval_minutes }) : '';
   renderNotifications();
 }
@@ -87,15 +87,35 @@ function clsRange(metric, value) {
   return dist === 0 ? 'text-success' : dist <= REF_TOLERANCE[metric] ? 'text-warning' : 'text-danger';
 }
 
+// On a reload the cards seen last time are painted at once, from the browser's storage, so the page is not empty (and
+// does not jump when the data arrives): a small script in index.html does it, right after #cards, before the page is
+// first painted. They are dimmed and do not respond until the real ones replace them; their numbers then count from
+// the old values to the new. Kept as drawn (thermostat bars painted), with each number at its final value.
+function savePanelSnapshot() {
+  const copy = $('#cards').cloneNode(true);
+  copy.querySelectorAll('[data-count]').forEach(el => { el.textContent = num(Number(el.dataset.value), Number(el.dataset.dec)); });
+  copy.querySelectorAll('[aria-describedby]').forEach(el => el.removeAttribute('aria-describedby'));
+  remember('panelSnapshot', JSON.stringify({ lang, html: copy.innerHTML }));
+}
+// The counts start from the numbers of the snapshot (it was put in before counters.js was watching the page)
+function adoptPanelSnapshot() {
+  if ($('#cards').classList.contains('stale')) startCounts($('#cards'));
+}
+// The next time the panel is opened it comes in as any tab does
+addEventListener('hashchange', () => $('#tab-panel').classList.remove('no-entry'), { once: true });
+// Someone else may sign in next on this browser
+document.addEventListener('click', e => { if (e.target.closest('a[href="/logout"]')) try { localStorage.removeItem('panelSnapshot'); } catch (err) {} }, true);
+
 function renderCards() {
   if (Object.keys(pendingThermo).length) return;
+  if (holding?.closest('#cards')) return;   // a button being held (hold.js) would be replaced and the press lost
   const a = state.outdoor || {};
-  let html = `<div class="col"><div class="card h-100 text-white bg-info border-0"><div class="card-body">
+  let html = `<div class="col"><div class="card h-100 text-white card-hero border-0"><div class="card-body">
       <div class="d-flex align-items-center gap-2 fw-semibold"><i class="cil-cloud"></i> ${t('outdoor')}</div>`;
   if (a.temperature != null) {
-    html += `<div class="temp-large my-2">${num(a.temperature)} °C</div>
-      <div class="small">${weather(a.code)} · ${t('feels_like')} ${num(a.feels_like)} °C</div>
-      <div class="small"><i class="cil-drop"></i> ${num(a.humidity, 0)} % · ${t('wind')} ${num(a.wind, 0)} km/h</div>
+    html += `<div class="temp-large my-2">${count('outdoor-t', a.temperature)} °C</div>
+      <div class="small">${weather(a.code)} · ${t('feels_like')} ${count('outdoor-feels', a.feels_like)} °C</div>
+      <div class="small"><i class="cil-drop"></i> ${count('outdoor-h', a.humidity, 0)} % · ${t('wind')} ${count('outdoor-wind', a.wind, 0)} km/h</div>
       <div class="small text-white-50 mt-1"><i class="cil-location-pin"></i> ${esc(placeName())} · ${ago(a.time)}</div>`;
     if (a.error) html += `<div class="small mt-1">⚠ ${t('weather.last_error')}</div>`;
   } else {
@@ -109,63 +129,112 @@ function renderCards() {
         <div class="d-flex align-items-center flex-wrap gap-2 fw-semibold">${point(s.id)}<span class="text-truncate">${esc(nameOf(s.id))}</span>
           ${manual ? `<span class="badge text-bg-secondary fw-normal">${t('manual')}</span>` : ''}
           ${s.connection === 'offline' ? noSignalBadge() : ''}
-          ${v ? `<span class="badge text-bg-warning ms-auto">${t('open')}</span>` : ''}</div>
-        <div class="temp-large my-2 ${clsRange('temperature', s.temperature)}">${num(s.temperature)} °C</div>
-        <div class="small text-body-secondary"><i class="cil-drop"></i> <span class="fw-semibold ${clsRange('humidity', s.humidity)}">${num(s.humidity, 0)} %</span>${manual ? '' : ` · <i class="cil-battery-full"></i> ${s.battery ?? '–'} %`}</div>
-        <div class="small text-body-secondary">${s.last_reading ? t(manual ? 'manual.last' : 'last_reading', { h: ago(s.last_reading) }) : t('no_readings')}</div>
+          ${htmlWindowIndicator(s)}</div>
+        <div class="temp-large my-2 ${clsRange('temperature', s.temperature)}">${count('room-t-' + s.id, s.temperature)} °C</div>
+        <div class="small text-body-secondary"><i class="cil-drop"></i> <span class="fw-semibold ${clsRange('humidity', s.humidity)}">${count('room-h-' + s.id, s.humidity, 0)} %</span>${manual ? '' : ` · <i class="cil-battery-full"></i> ${s.battery ?? '–'} %`}</div>
+        <div class="last-reading text-body-secondary">${s.last_reading ? t(manual ? 'manual.last' : 'last_reading', { h: ago(s.last_reading) }) : t('no_readings')}</div>
         ${htmlSelectorThermostat(s)}
-        <div class="mt-auto pt-3 d-grid gap-2">
-          ${manual ? `<button class="btn btn-outline-secondary" data-reading="${esc(s.id)}"><i class="cil-plus me-1"></i>${t('manual.add')}</button>` : ''}
-          ${s.window_sensor ? htmlWindowIndicator(s) : v ? `<button class="btn btn-warning" data-close="${esc(v.id)}"><i class="cil-window me-1"></i>${t('close_open', { d: duration(v.start_at) })}</button>`
-              : `<button class="btn btn-outline-primary" data-open="${esc(s.id)}"><i class="cil-window me-1"></i>${t('open_window')}</button>`}
-        </div>
+        ${manual ? `<div class="mt-auto pt-3 d-grid"><button class="btn btn-outline-secondary" data-reading="${esc(s.id)}"><i class="cil-plus me-1"></i>${t('manual.add')}</button></div>` : ''}
       </div></div></div>`;
   }
+  $('#cards').querySelectorAll('[data-press-tip]').forEach(el => coreui.Tooltip.getInstance(el)?.dispose());
   $('#cards').innerHTML = html;
+  $('#cards').classList.remove('stale'); $('#cards').inert = false;
+  $('#cards').querySelectorAll('[data-thermo]').forEach(cont => paintLevel(cont, Number(cont.dataset.level)));
+  savePanelSnapshot();
 }
 
-// Instead of the button, in the rooms whose window is opened and closed by a sensor
+// The window of a room as one icon next to its name, no text: the drawing is the state. Closed, a shut casement;
+// open, the sash tilted in at the top (as a tilt-and-turn window opens) with air passing through the gap, on amber.
+// With a contact sensor it only tells (the sensor decides): pressing it shows a tooltip saying so; drawn dashed when
+// that sensor has no signal. Without one it is the switch: hold it to open or close. The words are in the tooltip.
+const WINDOW_ICONS = {
+  closed: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/>'
+    + '<rect x="6.5" y="5.5" width="11" height="13" rx=".5"/><path d="M15 11v2.5"/><path class="glint" d="M9 10.5l2.5-2.5"/></svg>',
+  open: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/>'
+    + '<path class="sash" d="M6.5 18.5h11l1.5-9.5H5z"/><path d="M15 13v2"/>'
+    + '<path class="air" d="M8 6h3"/><path class="air late" d="M13 6.3h3"/></svg>',
+};
 function htmlWindowIndicator(s) {
-  const v = s.open_window, contacts = state.window_sensors.filter(c => c.room === s.id);
-  const offline = contacts.some(c => c.connection === 'offline'), names = contacts.map(c => c.name).filter(Boolean).join(', ');
-  return `<div class="rounded border text-center px-2 py-1 ${v ? 'border-warning bg-warning-subtle' : ''}">
-    <div class="fw-semibold"><i class="cil-window me-1"></i>${v ? t('contact.open', { d: duration(v.start_at) }) : t('contact.closed')}</div>
-    <div class="small text-body-secondary"><i class="cil-wifi-signal-4 me-1"></i>${names ? t('contact.detected_by', { n: esc(names) }) : t('contact.detected')}${offline ? ` ${noSignalBadge()}` : ''}</div></div>`;
+  const v = s.open_window;
+  let tip = v ? t('contact.open', { d: durationText(v.start_at) }) : t('contact.closed');
+  const cls = `win-ind ${v ? 'open ms-md-auto' : 'ms-auto'}`, icon = WINDOW_ICONS[v ? 'open' : 'closed'];
+  // On a phone there is no tooltip: a live stopwatch beside the icon says how long it has been open
+  const time = v ? `<span class="win-time d-md-none ms-auto">${duration(v.start_at)}</span>` : '';
+  if (s.window_sensor) {
+    const contacts = state.window_sensors.filter(c => c.room === s.id);
+    const offline = contacts.some(c => c.connection === 'offline'), names = contacts.map(c => c.name).filter(Boolean).join(', ');
+    const html = `<b>${esc(tip)}</b><br>${t('contact.tip')}${names ? `: ${esc(names)}` : ''}${offline ? `<br>${t('sensor.no_signal')}` : ''}`;
+    tip += ' · ' + t('contact.tip') + (names ? `: ${names}` : '') + (offline ? ` · ${t('sensor.no_signal')}` : '');
+    return `${time}<button type="button" class="${cls} ${offline ? 'offline' : ''}" data-press-tip="${esc(html)}" aria-label="${esc(tip)}">${icon}</button>`;
+  }
+  tip += ' · ' + t(v ? 'hold.hint_close' : 'hold.hint_open');
+  const action = v ? `data-close="${esc(v.id)}" data-hold="hold.hint_close"` : `data-open="${esc(s.id)}" data-hold="hold.hint_open"`;
+  return `${time}<button type="button" class="${cls}" ${action} title="${esc(tip)}" aria-label="${esc(tip)}">${icon}</button>`;
+}
+// Tooltips of the cards (the window with a sensor, when the thermostat was changed): on hover with a mouse, and on press
+// for a few seconds, since phones have no hover
+let pressTipTimer;
+// {ago} in the text is replaced on each show by the time elapsed since data-since, so it is never stale
+function pressTip(el) {
+  return coreui.Tooltip.getOrCreateInstance(el, { title: () => el.dataset.since ? el.dataset.pressTip.replace('{ago}', agoText(el.dataset.since)) : el.dataset.pressTip,
+    html: true, trigger: 'manual', container: 'body' });
+}
+// Hover only with a mouse: a tap also fires mouseover, and showing twice at once left no tooltip
+$('#cards').addEventListener('pointerover', e => { const b = e.target.closest('[data-press-tip]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) pressTip(b).show(); });
+$('#cards').addEventListener('pointerout', e => { const b = e.target.closest('[data-press-tip]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) pressTip(b).hide(); });
+function showPressTip(b) {
+  if (!document.getElementById(b.getAttribute('aria-describedby'))) pressTip(b).show();   // already open by hover
+  clearTimeout(pressTipTimer);
+  pressTipTimer = setTimeout(() => coreui.Tooltip.getInstance(b)?.hide(), 4000);
 }
 
+// Thermostat level as a staircase: one bar per half step, growing like a volume meter and lit up to the level in its
+// own colour (grey off, blue frost, yellow to deep red at 5). It is a slider: drag sideways across it, or arrow keys.
+const STEP_LEVELS = Array.from({ length: 11 }, (_, n) => n / 2);
+const HEAT = ['#8a94a6', '#4f9bea', '#f2c12e', '#f4b02a', '#f59e26', '#f38b24', '#ef7724', '#ea6328', '#e4502d', '#d93f35', '#c9303c'];
+const capitalize = x => x.charAt(0).toUpperCase() + x.slice(1);
+const heatOf = level => HEAT[Math.round(level * 2)];
+const heatText = level => level >= 1 && level <= 2.5 ? '#212631' : '#fff';   // dark on the yellows
 function htmlSelectorThermostat(s) {
   const tm = s.thermostat;
-  const current = tm ? Number(tm.level) : null;
-  // position of each mark aligned with the center of the slider "thumb" (1rem wide)
-  const pos = n => `calc(${n / 5 * 100}% + ${(0.5 - n / 5) * 16}px)`;
-  return `<div class="mt-3" data-thermo="${esc(s.id)}" data-current="${current ?? ''}">
-    <div class="d-flex align-items-center small text-body-secondary mb-1">
-      <span><i class="cil-fire"></i> ${t('thermo.title')} · ${tm ? t('thermo.changed', { h: ago(tm.since) }) : t('thermo.no')}</span>
-      <span class="badge ${current == null ? 'text-bg-light border' : current === 0 ? 'text-bg-secondary' : 'text-bg-danger'} ms-auto thermo-value fs-6">${current == null ? '–' : fmtLevel(current)}</span>
+  const current = tm ? Number(tm.level) : null, level = current ?? 0;
+  return `<div class="mt-3" data-thermo="${esc(s.id)}" data-current="${current ?? ''}" data-level="${level}">
+    <div class="d-flex align-items-center small text-body-secondary mb-2">
+      <span><i class="cil-fire"></i> ${t('thermo.title')}${tm ? '' : ` · ${t('thermo.no')}`}</span>
+      ${tm ? `<button type="button" class="badge border-0 ms-auto thermo-value fs-6" data-press-tip="${esc(capitalize(t('thermo.changed', { h: '{ago}' })))}" data-since="${esc(tm.since)}"
+        aria-label="${esc(`${t('thermo.title')} ${fmtLevel(current, false)} · ${t('thermo.changed', { h: agoText(tm.since) })}`)}">${fmtLevel(current)}</button>`
+        : '<span class="badge ms-auto thermo-value fs-6" data-none>–</span>'}
     </div>
-    <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-step="-1" aria-label="${esc(t('thermo.lower'))}"><i class="cil-minus"></i></button>
-      <div class="flex-grow-1">
-        <input type="range" class="form-range" min="0" max="5" step="0.5" value="${current ?? 0}" aria-label="${esc(t('thermo.title'))}">
-        <div class="thermo-scale" aria-hidden="true">${LEVEL_MARKS.map(n => `<span style="left:${pos(n)}">${n === FROST ? '<i class="cil-snowflake"></i>' : n}</span>`).join('')}</div>
-      </div>
-      <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-step="1" aria-label="${esc(t('thermo.raise'))}"><i class="cil-plus"></i></button>
-    </div></div>`;
+    <div class="thermo-steps" role="slider" tabindex="0" aria-label="${esc(t('thermo.title'))}" aria-valuemin="0" aria-valuemax="5">
+      ${STEP_LEVELS.map((n, k) => `<i style="height:${18 + k * 8}%;--c:${HEAT[k]}"></i>`).join('')}</div>
+    <div class="thermo-scale" aria-hidden="true">${STEP_LEVELS.map(n => `<span>${n === FROST ? '<i class="cil-snowflake"></i>' : LEVEL_MARKS.includes(n) ? n : ''}</span>`).join('')}</div>
+  </div>`;
+}
+// Paints the bars and the badge for a level (also on first render, from renderCards)
+function paintLevel(cont, level, pending) {
+  cont.dataset.level = level;
+  const steps = cont.querySelector('.thermo-steps'), k = Math.round(level * 2);
+  [...steps.children].forEach((b, n) => { b.classList.toggle('on', n <= k && k > 0); b.classList.toggle('cur', n === k && k > 0); });
+  steps.setAttribute('aria-valuenow', level);
+  steps.setAttribute('aria-valuetext', fmtLevel(level, false));
+  const badge = cont.querySelector('.thermo-value');
+  if (pending || !badge.hasAttribute('data-none')) {
+    badge.removeAttribute('data-none');
+    badge.innerHTML = fmtLevel(level);
+    badge.style.background = heatOf(level); badge.style.color = heatText(level);
+  }
+  badge.classList.toggle('pending', !!pending);
 }
 
 // Thermostat setting: only the final value is saved (when releasing the slider or ~1 s after the last − / +)
 const pendingThermo = {};
-function showLevel(cont, n) {
-  const badge = cont.querySelector('.thermo-value');
-  badge.innerHTML = fmtLevel(n);
-  badge.className = `badge ${n === 0 ? 'text-bg-secondary' : 'text-bg-danger'} ms-auto thermo-value fs-6 pending`;
-}
 function scheduleLevel(cont, wait) {
   const sensor = cont.dataset.thermo;
   clearTimeout(pendingThermo[sensor]);
   pendingThermo[sensor] = setTimeout(async () => {
     delete pendingThermo[sensor];
-    const level = Number(cont.querySelector('input[type=range]').value);
+    const level = Number(cont.dataset.level);
     if (String(level) === cont.dataset.current) return refresh();   // back to the same value: nothing to save
     pendingThermo[sensor] = 0;   // while confirming, the automatic refresh must not redraw the card
     const ok = await confirm(t('conf.thermo', { h: nameOf(sensor), n: fmtLevel(level, false) }));
@@ -182,28 +251,63 @@ function scheduleLevel(cont, wait) {
     await refresh();
   }, wait);
 }
-$('#cards').addEventListener('input', e => {
-  const cont = e.target.closest('[data-thermo]');
-  if (!cont || e.target.type !== 'range') return;
-  showLevel(cont, Number(e.target.value));
-  clearTimeout(pendingThermo[cont.dataset.thermo]);
-  pendingThermo[cont.dataset.thermo] = 0;   // in progress: the automatic refresh must not redraw the card
+// Dragging the staircase: it only counts once the finger has moved 6 px sideways, so a tap or a vertical swipe (scrolling
+// past the card) changes nothing; CSS touch-action leaves vertical swipes to the page. The level follows the finger,
+// with a light tick per step on phones, and is saved on release (after confirmation, as before).
+let thermoDrag = null;
+const stepUnder = (steps, x) => {
+  const r = steps.getBoundingClientRect();
+  return STEP_LEVELS[Math.max(0, Math.min(STEP_LEVELS.length - 1, Math.floor((x - r.left) / r.width * STEP_LEVELS.length)))];   // the bar under the finger
+};
+function setDragLevel(cont, level) {
+  if (Number(cont.dataset.level) === level) return;
+  navigator.vibrate?.(6);
+  paintLevel(cont, level, true);
+}
+$('#cards').addEventListener('pointerdown', e => {
+  const steps = e.target.closest('.thermo-steps');
+  if (!steps || e.button) return;
+  thermoDrag = { steps, cont: steps.closest('[data-thermo]'), x: e.clientX, y: e.clientY, id: e.pointerId, active: false };
 });
-$('#cards').addEventListener('change', e => {
-  const cont = e.target.closest('[data-thermo]');
-  if (cont && e.target.type === 'range') scheduleLevel(cont, 400);
+$('#cards').addEventListener('pointermove', e => {
+  const d = thermoDrag;
+  if (!d || e.pointerId !== d.id) return;
+  if (!d.active) {
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { thermoDrag = null; return; }
+    if (Math.abs(dx) < 6) return;
+    d.active = true;
+    d.steps.setPointerCapture(e.pointerId); d.steps.classList.add('dragging');
+    clearTimeout(pendingThermo[d.cont.dataset.thermo]);
+    pendingThermo[d.cont.dataset.thermo] = 0;   // in progress: the automatic refresh must not redraw the card
+  }
+  setDragLevel(d.cont, stepUnder(d.steps, e.clientX));
+});
+function endThermoDrag() {
+  const d = thermoDrag;
+  thermoDrag = null;
+  if (!d?.active) return;
+  d.steps.classList.remove('dragging');
+  scheduleLevel(d.cont, 400);
+}
+$('#cards').addEventListener('pointerup', endThermoDrag);
+$('#cards').addEventListener('pointercancel', endThermoDrag);
+$('#cards').addEventListener('keydown', e => {
+  const steps = e.target.closest?.('.thermo-steps');
+  if (!steps) return;
+  const cont = steps.closest('[data-thermo]'), level = Number(cont.dataset.level);
+  const next = { ArrowRight: level + .5, ArrowUp: level + .5, ArrowLeft: level - .5, ArrowDown: level - .5, Home: 0, End: 5 }[e.key];
+  if (next == null) return;
+  e.preventDefault();
+  paintLevel(cont, Math.max(0, Math.min(5, next)), true);
+  scheduleLevel(cont, 1200);
 });
 
 $('#cards').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.reading) return openReadingDialog(b.dataset.reading);
-  if (b.dataset.step) {
-    const cont = b.closest('[data-thermo]'), range = cont.querySelector('input[type=range]');
-    range.value = Math.min(5, Math.max(0, Number(range.value) + 0.5 * Number(b.dataset.step)));
-    showLevel(cont, Number(range.value));
-    return scheduleLevel(cont, 1200);
-  }
+  if (b.dataset.pressTip) return showPressTip(b);
   const windowSensor = b.dataset.open || state.sensors.find(s => s.open_window?.id === b.dataset.close)?.id;
   if (!await confirm(t(b.dataset.open ? 'conf.open' : 'conf.close', { h: nameOf(windowSensor) }))) return;
   b.disabled = true;

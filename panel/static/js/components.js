@@ -1,10 +1,11 @@
 // Pieces that several sections use: buttons, cells, cards, forms and dialogs
 
 // ---------- HTML ----------
-const iconButton = (color, icon, text, data, id, cls) =>
-  `<button type="button" class="btn btn-sm btn-ghost-${color}${cls && ' ' + cls}" data-${data}="${esc(id)}" title="${esc(t(text))}" aria-label="${esc(t(text))}"><i class="${icon}"></i></button>`;
+const iconButton = (color, icon, text, data, id, cls, extra = '') =>
+  `<button type="button" class="btn btn-sm btn-ghost-${color}${cls && ' ' + cls}" data-${data}="${esc(id)}"${extra} title="${esc(t(text))}" aria-label="${esc(t(text))}"><i class="${icon}"></i></button>`;
 const editButton = (data, id, cls = '') => iconButton('secondary', 'cil-pencil', 'edit', data, id, cls);
-const deleteButton = (data, id, cls = '') => iconButton('danger', 'cil-trash', 'delete', data, id, cls);
+// Deleting is done by holding the button (hold.js)
+const deleteButton = (data, id, cls = '') => iconButton('danger', 'cil-trash', 'delete', data, id, cls, ' data-hold');
 // Row of a table without data
 const emptyRow = (columns, text = t('no_records')) => `<tr><td colspan="${columns}" class="text-center text-body-secondary py-4">${text}</td></tr>`;
 // Text (HTML) after the colored dot of a room or a meter
@@ -86,4 +87,45 @@ function dialogForm(prefix, dialog, { read, question, detail, send, message, aft
 function openDialogForm(prefix, dialog) {
   $(`#${prefix}-error`).classList.add('d-none');
   dialog.show();
+}
+
+// ---------- Menus ----------
+// Every dropdown opens from the button that opened it: it scales up from 95 % with its origin at the point of the menu
+// nearest the button (top right under a button on the right, bottom when it opens upwards), so it reads as coming out
+// of it. The `scale` property is animated, not `transform`: Popper places the menu with a transform.
+document.addEventListener('shown.coreui.dropdown', e => {
+  const toggle = e.target, menu = toggle.parentElement?.querySelector(':scope > .dropdown-menu');
+  if (!menu || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  menu.getAnimations().forEach(a => a.cancel());
+  const anim = menu.animate([{ opacity: 0, scale: .95 }, { opacity: 1, scale: 1 }], { duration: 170, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  menu.classList.add('menu-opening');
+  anim.onfinish = anim.oncancel = () => menu.classList.remove('menu-opening');
+  // After Popper has placed it (its update waits for a microtask queued before this event)
+  const aim = () => {
+    const b = toggle.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    const x = Math.min(Math.max(b.left + b.width / 2 - m.left, 0), m.width);
+    const y = b.top + b.height / 2 < m.top + m.height / 2 ? 0 : m.height;
+    menu.style.transformOrigin = `${x}px ${y}px`;
+  };
+  aim();
+  Promise.resolve().then(aim);
+});
+
+// ---------- Folding panels ----------
+// Opens or closes a panel like a roller blind: it grows (so what is below moves down smoothly instead of jumping)
+// while its content is uncovered from the top down; closing rolls it back up, faster
+function roller(panel, open) {
+  panel.getAnimations({ subtree: true }).forEach(a => a.cancel());
+  delete panel.dataset.closing;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { panel.hidden = !open; return; }
+  panel.hidden = false;
+  const h = panel.offsetHeight + 'px', duration = open ? 280 : 200;
+  const easing = open ? 'cubic-bezier(.2, 0, 0, 1)' : 'cubic-bezier(.3, 0, 1, 1)';
+  const shown = { height: h, clipPath: 'inset(0 0 0 0)' }, rolled = { height: '0px', clipPath: 'inset(0 0 100% 0)',
+    marginTop: '0px', paddingTop: '0px', borderTopWidth: '0px', marginBottom: '0px', paddingBottom: '0px', borderBottomWidth: '0px' };
+  const anim = panel.animate(open ? [rolled, shown] : [shown, rolled], { duration, easing });
+  if (!open) {
+    panel.dataset.closing = '1';
+    anim.onfinish = () => { if (panel.dataset.closing === '1') { panel.hidden = true; delete panel.dataset.closing; } };
+  }
 }

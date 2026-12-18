@@ -84,7 +84,7 @@ function plantCard(p) {
     const time = plantValue(p, m) == null ? null : AIR_METRICS[m] ? p.air?.last_reading : p.times?.[m];
     return t('plant.ideal_tip', { v: fmtPlantRange(m, p.ref[m]) }) + (time ? `<br>${t('plant.measured_tip', { d: fmtDateTime(time) })}` : '');
   };
-  const value = m => `<span class="${plantCls(p, m)}" tabindex="0" data-tip="${esc(tip(m))}">${num(plantValue(p, m), SPECIES_METRICS[m].dec)} ${SPECIES_METRICS[m].unit}</span>`;
+  const value = m => `<span class="${plantCls(p, m)}" tabindex="0" data-tip="${esc(tip(m))}">${count(`plant-${m}-${plantKey(p)}`, plantValue(p, m), SPECIES_METRICS[m].dec)} ${SPECIES_METRICS[m].unit}</span>`;
   // Where it stands, with the air there: temperature and humidity of the room or outdoors
   const air = p.location ? `<div class="small text-body-secondary mt-1"><i class="cil-location-pin"></i> ${esc(locationName(p.location))}
       ${p.air ? ` · <i class="${AIR_METRICS.air_temperature.icon}"></i> ${value('air_temperature')} · <i class="${AIR_METRICS.air_humidity.icon}"></i> ${value('air_humidity')}` : ' · –'}</div>`
@@ -152,6 +152,7 @@ function renderPlantCards() {
 }
 
 async function loadPlants() {
+  syncPreset('pl');
   const p = paramsRange('#pl-since', '#pl-until');
   if ($('#pl-plant').value) p.set('plants', $('#pl-plant').value);
   $('#pl-download').href = '/api/plant_readings.csv?' + p + '&lang=' + lang;
@@ -159,7 +160,6 @@ async function loadPlants() {
   plantData.range = inputRange('#pl-since', '#pl-until', 7);
   drawPlants();
 }
-$('#pl-apply').addEventListener('click', loadPlants);
 
 // One chart per measurement, one line per plant. The ideal band only makes sense with a single plant.
 function drawPlants() {
