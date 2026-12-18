@@ -45,12 +45,25 @@ def api_delete_manual(id_):
 
 def move_history(conn, source, target):
     """Moves readings, windows and thermostats from one sensor to another. If the target already has a record at the
-    same moment, the target's record is kept."""
+    same moment, the target's record is kept. What names the sensor as its room moves too: the heating meters and the
+    location of the plants."""
     for table in ("readings", "thermostats"):
         conn.execute(f"UPDATE OR IGNORE {table} SET sensor = ? WHERE sensor = ?", (target, source))
         conn.execute(f"DELETE FROM {table} WHERE sensor = ?", (source,))
     conn.execute("UPDATE windows SET sensor = ? WHERE sensor = ?", (target, source))
     conn.execute("UPDATE window_sensors SET room = ? WHERE room = ?", (target, source))
+    conn.execute("UPDATE meters SET sensor = ? WHERE sensor = ?", (target, source))
+    conn.execute("UPDATE plants SET location = ? WHERE location = ?", (target, source))
+
+
+def move_links(cfg, source, target):
+    """In the settings, what names the sensor as its room: the room of each plug, and the rooms and climate sensors of
+    the floor plan."""
+    cfg["plug_rooms"] = {plug: target if room == source else room for plug, room in cfg["plug_rooms"].items()}
+    plan = cfg.get("floorplan") or {}
+    for entry in plan.get("rooms", []) + plan.get("items", []):
+        if entry.get("sensor") == source:
+            entry["sensor"] = target
 
 
 @blueprint.post("/api/manual_sensors/<id_>/automatic")
@@ -68,6 +81,7 @@ def api_manual_to_automatic(id_):
             move_history(conn, id_, target)
         cfg["rooms"][target] = cfg["rooms"].pop(id_, "Manual")
         cfg["manual_sensors"].remove(id_)
+        move_links(cfg, id_, target)
         save_config(cfg)
     return jsonify(ok=True, id=target)
 
@@ -84,6 +98,7 @@ def api_automatic_to_manual(id_):
             move_history(conn, id_, new)
         cfg["rooms"][new] = cfg["rooms"].pop(id_, f"Sensor {id_[-4:]}")
         cfg["manual_sensors"].append(new)
+        move_links(cfg, id_, new)
         save_config(cfg)
     return jsonify(ok=True, id=new)
 

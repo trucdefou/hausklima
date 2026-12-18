@@ -74,11 +74,25 @@ function renderPlugSignals() {
       <td class="text-nowrap"><span class="point" style="background:${colorPlug[p.id]}"></span> ${esc(p.name)}
         <button type="button" class="btn btn-sm btn-ghost-secondary py-0" data-rename-plug="${esc(p.id)}" title="${esc(t('power.rename'))}" aria-label="${esc(t('power.rename'))}"><i class="cil-pencil"></i></button>
         <div class="small text-body-secondary tabular">${esc(p.id)}</div></td>
+      <td><select class="form-select form-select-sm" style="min-width:9rem" data-plug-room="${esc(p.id)}" aria-label="${esc(t('power.room'))}">
+        <option value="">${esc(t('power.no_room'))}</option>${state.sensors.map(r =>
+          `<option value="${esc(r.id)}" ${r.id === p.room ? 'selected' : ''}>${esc(nameOf(r.id))}</option>`).join('')}</select></td>
       <td>${plugStale(p) ? noSignalBadge() : `<span class="badge text-bg-success">${t('sensor.connected')}</span>`}</td>
       <td>${signalIcon(p.linkquality)}</td>
       <td class="small text-nowrap" title="${esc(fmtDateTime(p.last_reading))}">${p.last_reading ? ago(p.last_reading) : '–'}</td>
-    </tr>`).join('') : `<tr><td colspan="4" class="text-body-secondary">${t('power.empty_help')}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="5" class="text-body-secondary">${t('power.empty_help')}</td></tr>`;
 }
+// The room of a plug: chosen, it is saved at once. The floor plan shows the plug in that room.
+$('#pw-signals').addEventListener('change', async e => {
+  const select = e.target.closest('[data-plug-room]');
+  if (!select) return;
+  try {
+    await api(`/api/plugs/${encodeURIComponent(select.dataset.plugRoom)}`, { method: 'PUT', body: { room: select.value } });
+    select.blur();
+    toast(t('power.room_saved'), 'success');
+    await loadState();
+  } catch (err) { toast(err.message); }
+});
 
 // The pencil turns the name into a field: Enter or the button saves, Escape cancels. The live refresh waits while it has the focus.
 $('#pw-signals').addEventListener('click', e => {

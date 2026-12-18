@@ -73,7 +73,7 @@ def plug_states():
     states = live.connections()
     tariffs, today = read_tariffs(), date.today().isoformat()
     yesterday = (date.today() - timedelta(days=1)).isoformat()
-    out = []
+    out, rooms = [], read_config()["plug_rooms"]
     with connection() as conn:
         for plug, name in plug_names(requested_lang()).items():
             values = reports.get(plug)
@@ -84,7 +84,7 @@ def plug_states():
             costs = {"cost_today": cost_of(values.get("energy_today"), price_on(tariffs, today)),
                      "cost_yesterday": cost_of(values.get("energy_yesterday"), price_on(tariffs, yesterday)),
                      "cost_month": month_cost(plug, values.get("energy_month"), tariffs, today)}
-            out.append({**values, **costs, "id": plug, "name": name, "connection": states.get(plug)})
+            out.append({**values, **costs, "id": plug, "name": name, "connection": states.get(plug), "room": rooms.get(plug, "")})
     return sorted(out, key=lambda p: p["name"].lower())
 
 
@@ -133,16 +133,26 @@ def api_power_readings_csv():
 
 
 @blueprint.put("/api/plugs/<id_>")
-def api_rename_plug(id_):
-    """Sets the name of a plug; an empty one goes back to the name in Zigbee2MQTT."""
+def api_edit_plug(id_):
+    """Sets the name of a plug (an empty one goes back to the name in Zigbee2MQTT), its room (a known room, or none),
+    or both: what the request leaves out stays as it is."""
     if id_ not in known_plugs():
         abort(404, "err.not_found")
-    name = clean_text(request_json().get("name"), 40)
+    data = request_json()
     with live.lock:
         cfg = read_config()
-        cfg["plug_names"].pop(id_, None)
-        if name:
-            cfg["plug_names"][id_] = name
+        if "name" in data:
+            name = clean_text(data.get("name"), 40)
+            cfg["plug_names"].pop(id_, None)
+            if name:
+                cfg["plug_names"][id_] = name
+        if "room" in data:
+            room = str(data.get("room") or "")
+            if room and room not in set(live.readings()) | set(cfg["rooms"]) | set(cfg["manual_sensors"]):
+                abort(400, "err.not_found")
+            cfg["plug_rooms"].pop(id_, None)
+            if room:
+                cfg["plug_rooms"][id_] = room
         save_config(cfg)
     live.mark_changed()
     return jsonify(id=id_, name=plug_names(requested_lang())[id_])

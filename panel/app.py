@@ -26,6 +26,7 @@ import consumption
 import electricity
 import energy
 import exports
+import floorplan
 import internal_api
 import listener
 import manual_sensors
@@ -86,7 +87,7 @@ app.config.update(
 auth.init(DATA_DIR, os.environ.get("PANEL_PASSWORD", ""))
 internal_api.climate_db = DB_PATH
 for module in (access, rooms, manual_sensors, windows, thermostats, change_log, metrics, plants, electricity, consumption,
-               energy, weather, window_sensors, exports, settings, oauth_web, internal_api):
+               energy, weather, window_sensors, exports, floorplan, settings, oauth_web, internal_api):
     app.register_blueprint(module.blueprint)
 
 

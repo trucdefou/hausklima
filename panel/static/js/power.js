@@ -22,6 +22,7 @@ function plugCard(p) {
       <div class="temp-large my-2${stale ? ' text-body-secondary' : ''}">${countWatts('plug-w-' + p.id, p.power)}</div>
       <div class="small text-body-secondary tabular">${num(p.voltage, 0)} V · ${num(p.current, 2)} A</div>
       <div class="small text-body-secondary">${p.last_reading ? t('last_reading', { h: ago(p.last_reading) }) : t('no_readings')}</div>
+      ${p.room ? `<div class="small text-body-secondary mt-1"><i class="cil-location-pin"></i> ${esc(nameOf(p.room))}</div>` : ''}
       <div class="row g-2 small mt-auto pt-3">${energy}</div>
       ${state.has_tariff ? '' : `<a class="small mt-2" href="#settings/tariff">${t('power.set_price')}</a>`}
     </div></div></div>`;

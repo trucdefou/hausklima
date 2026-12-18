@@ -15,6 +15,7 @@ DEFAULT_CONFIG = {
     "rooms": {},
     "include_monthly_fee": False,   # adds the fixed fee of the tariff to the electricity costs of Periods
     "plug_names": {},   # IEEE address of a smart plug -> name given in the dashboard (otherwise the one in Zigbee2MQTT)
+    "plug_rooms": {},   # IEEE address of a smart plug -> the room it is in (the id of that room's climate sensor)
     "interval_minutes": 5,
     "live_seconds": 10,    # how often the browser checks for new data (does not affect what is stored)
     "manual_sensors": [],   # ids of sensors whose records are entered by hand (e.g. "manual_1a2b3c4d")
