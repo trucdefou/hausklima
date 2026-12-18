@@ -21,7 +21,8 @@ const SETTINGS_SECTIONS = {
 function settingsSection() { if (isViewer()) return 'access'; const x = hashParts()[1]; return Object.hasOwn(SETTINGS_SECTIONS, x) ? x : 'general'; }
 // Three spaces share the page: home climate, plants and power. A Settings section shared by several spaces keeps the
 // one it was opened from.
-// The sidebar only shows the items of the current space. The first tab of each space is its dashboard.
+// The sidebar only shows the items of the current space. The first tab of each space is its dashboard. The floor plan
+// belongs to every space (SHARED_TABS): it stays in the one it was opened from, and shows what that space measures.
 const SPACES = {
   home: { icon: 'cil-home', title: 'app.title', tabs: ['panel'] },   // and every tab that no other space lists
   plants: { icon: 'cil-leaf', title: 'space.plants', tabs: ['plants', 'planthistory', 'encyclopedia'] },
@@ -31,8 +32,10 @@ function readSpace() {
   const s = remembered('space');
   return Object.hasOwn(SPACES, s) ? s : 'home';
 }
+const SHARED_TABS = ['plan'];
 function currentSpace() {
   const tab = currentTab();
+  if (SHARED_TABS.includes(tab)) return readSpace();
   if (tab === 'settings') {
     const spaces = SETTINGS_SECTIONS[settingsSection()], space = readSpace();
     return spaces.includes(space) ? space : spaces[0];
@@ -51,7 +54,8 @@ function applySpace() {
 }
 // Bottom bar on phones: the three main tabs of the space within reach of the thumb, and "More" for the rest (the sidebar)
 const BOTTOM_TABS = {
-  home: [['panel', 'cil-speedometer', 'nav.panel'], ['temperatures', 'cil-chart-line', 'nav.temperatures'], ['windows', 'cil-window', 'nav.windows']],
+  // Home: the pages where values are typed in (the meters and the water)
+  home: [['panel', 'cil-speedometer', 'nav.panel'], ['readings', 'cil-notes', 'nav.readings_short'], ['water', 'cil-shower', 'nav.water_short']],
   plants: [['plants', 'cil-speedometer', 'nav.plant_panel'], ['planthistory', 'cil-chart-line', 'nav.history'], ['encyclopedia', 'cil-book', 'nav.encyclopedia']],
   power: [['power', 'cil-speedometer', 'nav.power'], ['powerhistory', 'cil-chart-line', 'nav.history'], ['powerperiods', 'cil-calendar', 'nav.powerperiods']],
 };
@@ -83,13 +87,30 @@ function saveShell() {
   }).filter(Boolean);
   remember('shellSnapshot', JSON.stringify({ lang, items }));
 }
-function toggleSettingsMenu(open) {
-  $('#nav-settings').classList.toggle('show', open);
+// The Settings group of the sidebar. Opened or closed by its own toggle, it rolls like the controls of a chart (roller);
+// opened because a Settings page is shown, it is simply there.
+function toggleSettingsMenu(open, animate = false) {
+  const group = $('#nav-settings'), items = $('#nav-settings-items'), was = group.classList.contains('show');
   $('#nav-settings .nav-group-toggle').setAttribute('aria-expanded', open);
+  if (!animate || was === open) {
+    items.getAnimations().forEach(a => a.cancel());
+    group.classList.toggle('show', open);
+    items.hidden = false;
+    return;
+  }
+  if (open) {
+    group.classList.add('show');
+    roller(items, true);
+    return;
+  }
+  roller(items, false);
+  const done = () => { if (items.hidden) { group.classList.remove('show'); items.hidden = false; } };
+  const anim = items.getAnimations()[0];
+  if (anim) anim.addEventListener('finish', done); else done();
 }
 $('#nav-settings .nav-group-toggle').addEventListener('click', e => {
   e.preventDefault();
-  toggleSettingsMenu(!$('#nav-settings').classList.contains('show'));
+  toggleSettingsMenu(e.currentTarget.getAttribute('aria-expanded') !== 'true', true);   // closing, it says false already
 });
 // Old addresses (bookmarks, home screen shortcuts) of tabs merged into Energy: [tab, view]
 const OLD_TABS = { consumption: ['energy', 'heating'], metrics: ['energy', 'annual'] };
@@ -110,9 +131,13 @@ const TAB_LOADERS = {
   power: () => loadPowerPanel(),
   powerhistory: () => loadPowerHistory(),
   powerperiods: () => loadPowerPeriods(),
+  plan: () => loadPlan(),
   settings: () => { renderSettings(); loadAccess(); if (!isViewer()) loadTelegram(); },
 };
-const showSection = tab => TABS.forEach(x => $('#tab-' + x).hidden = x !== tab);
+// A page shown without a transition rises into place (CSS animation "entry"); one that came in with a transition has
+// "slid-in", which keeps that animation off until it is hidden again. Taken off at the end of the transition instead,
+// the animation would start then, and the page would blink once it was already there.
+const showSection = tab => TABS.forEach(x => { const page = $('#tab-' + x); page.classList.remove('slid-in'); page.hidden = x !== tab; });
 
 // Clicking a link to another tab slides the pages sideways: forward when the new tab comes later in the menu, back when
 // it comes earlier. Both move at once, easing in and out. The browser's back/forward and the first load just show it.
@@ -122,10 +147,16 @@ const menuOrder = tab => [...document.querySelectorAll('.sidebar-nav a[data-tab]
 // Shared axis: the old page leaves first (fading while it moves 30 px aside), then the new one comes in from the other
 // side. 120 ms out; the new one starts at 80 ms, when the old one is nearly gone, so there is no blank gap between them
 // That is on a phone, where the tabs sit side by side in the bottom bar. The sidebar's sections have no such order on
-// screen, so there the pages fade through instead: the old one fades out where it is in 90 ms, then the new one fades
-// in while it grows from 96 % to its size, 210 ms more
+// screen, so there the cards cascade instead: the old page fades out where it is in 90 ms, then the cards of the new
+// one rise 10 px and appear one after another, 35 ms apart. Only the cards on screen take part, and the wait stops
+// growing after the eighth, so a long page does not keep the last ones waiting
 const SLIDE_PX = 30, SLIDE_OUT_MS = 120, SLIDE_IN_DELAY_MS = 80, SLIDE_IN_MS = 330;
-const FADE_OUT_MS = 90, FADE_IN_MS = 210, FADE_SCALE = .96;
+const FADE_OUT_MS = 90, CASCADE_IN_MS = 260, CASCADE_STEP_MS = 35, CASCADE_STEPS = 8, CASCADE_PX = 10;
+// The cards of a page that are on screen, outermost only, in reading order
+function cascadeCards(page) {
+  return [...page.querySelectorAll('.card')].filter(c => !c.parentElement.closest('.card') && c.offsetParent
+    && c.getBoundingClientRect().top < innerHeight);
+}
 const sidebarShown = () => matchMedia('(min-width: 992px)').matches;
 function slideToTab(from, to) {
   stopSlide?.();
@@ -138,6 +169,7 @@ function slideToTab(from, to) {
   const mark = [...out.children].find(e => e.offsetParent) || out, outBox = out.getBoundingClientRect();
   const before = mark.getBoundingClientRect();
   showSection(to);
+  into.classList.add('slid-in');
   out.hidden = false;
   out.classList.add('tab-leaving');
   Object.assign(out.style, { top: out.offsetTop + 'px', left: out.offsetLeft + 'px', width: outBox.width + 'px' });
@@ -148,26 +180,32 @@ function slideToTab(from, to) {
   let leaving, entering;
   if (sidebarShown()) {
     leaving = out.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, fill: 'forwards' });
-    const small = { opacity: 0, transform: `scale(${FADE_SCALE})`, transformOrigin: '50% 0' };
-    entering = into.animate([small, { opacity: 1, transform: 'none', transformOrigin: '50% 0' }],
-      { duration: FADE_IN_MS, delay: FADE_OUT_MS, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' });
+    const cards = cascadeCards(into), parts = cards.length ? cards : [into];
+    // What is not in a card (a heading, a button) fades in with the first card instead of showing at once
+    const page = cards.length ? [into.animate([{ opacity: 0 }, { opacity: 1 }],
+      { duration: CASCADE_IN_MS, delay: FADE_OUT_MS, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' })] : [];
+    entering = page.concat(parts.map((el, k) => el.animate(
+      [{ opacity: 0, transform: `translateY(${CASCADE_PX}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: CASCADE_IN_MS, delay: FADE_OUT_MS + Math.min(k, CASCADE_STEPS) * CASCADE_STEP_MS,
+        easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' })));
   } else {
     leaving = out.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * SLIDE_PX}px)`, opacity: 0 }],
       { duration: SLIDE_OUT_MS, easing: 'cubic-bezier(.3, 0, 1, 1)', fill: 'forwards' });
     const away = { transform: `translateX(${dir * SLIDE_PX}px)`, opacity: 0 };
     // The easing goes on the keyframe that starts the move: on the whole animation it would also stretch the wait
-    entering = into.animate([away, { ...away, offset: SLIDE_IN_DELAY_MS / SLIDE_IN_MS, easing: 'cubic-bezier(.2, 0, 0, 1)' }, { transform: 'none', opacity: 1 }],
-      { duration: SLIDE_IN_MS });
+    entering = [into.animate([away, { ...away, offset: SLIDE_IN_DELAY_MS / SLIDE_IN_MS, easing: 'cubic-bezier(.2, 0, 0, 1)' }, { transform: 'none', opacity: 1 }],
+      { duration: SLIDE_IN_MS })];
   }
   stopSlide = () => {
     stopSlide = null;
-    leaving.cancel(); entering.cancel();
+    leaving.cancel(); entering.forEach(a => a.cancel());
     out.classList.remove('tab-leaving');
     out.style.top = out.style.left = out.style.width = '';
     out.hidden = currentTab() !== from;
     box.classList.remove('sliding');
   };
-  entering.onfinish = () => stopSlide?.();
+  // Done when the last card is in
+  entering.reduce((a, b) => (b.effect.getComputedTiming().endTime > a.effect.getComputedTiming().endTime ? b : a)).onfinish = () => stopSlide?.();
 }
 // The highlight of the sidebar moves from the old item to the new one, with the pages, instead of jumping there: a copy
 // of it glides between the two while the items themselves show none
@@ -205,10 +243,12 @@ function showTab() {
   if (slide) slideToTab(previousTab, tab); else { stopSlide?.(); showSection(tab); }
   previousTab = tab;
   document.querySelectorAll('[data-settings-section]').forEach(d => d.hidden = d.dataset.settingsSection !== section);
-  const wasActive = $('.sidebar-nav a[data-tab].active');
+  // A shared tab has a link in each space: the one shown is the one that counts
+  const shownActive = () => [...document.querySelectorAll('.sidebar-nav a[data-tab].active')].find(a => a.offsetParent);
+  const wasActive = shownActive();
   document.querySelectorAll('.sidebar-nav a[data-tab]').forEach(a =>
     a.classList.toggle('active', a.dataset.tab === tab && (!a.dataset.section || a.dataset.section === section)));
-  if (slide) glideMenuMark(wasActive, $('.sidebar-nav a[data-tab].active'));
+  if (slide) glideMenuMark(wasActive, shownActive());
   if (tab === 'settings') toggleSettingsMenu(true);
   updateTitle();
   if (innerWidth < 992 && $('#sidebar').classList.contains('show')) sidebar().hide();

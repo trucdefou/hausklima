@@ -24,6 +24,7 @@ async function loadState(silent = false) {
   footerAndHeader();
   if (currentTab() === 'settings') renderSensorSettings();
   if (currentTab() === 'encyclopedia') renderEncyclopedia();
+  if (currentTab() === 'plan' && !planDrag) renderPlanSvg();
 }
 
 // Real time: every live_seconds (Settings) a lightweight version is polled and it refreshes only if new data arrived.

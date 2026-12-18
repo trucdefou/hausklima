@@ -53,15 +53,18 @@
     <li class="nav-title" data-space="plants" data-i18n="nav.monitoring"></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#plants" data-tab="plants"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.plant_panel"></span></a></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#planthistory" data-tab="planthistory"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.planthistory"></span></a></li>
+    <li class="nav-item" data-space="plants"><a class="nav-link" href="#plan" data-tab="plan"><i class="nav-icon cil-map"></i> <span data-i18n="nav.plan"></span></a></li>
     <li class="nav-item" data-space="plants"><a class="nav-link" href="#encyclopedia" data-tab="encyclopedia"><i class="nav-icon cil-book"></i> <span data-i18n="nav.encyclopedia"></span></a></li>
     <li class="nav-title" data-space="power" data-i18n="nav.monitoring"></li>
     <li class="nav-item" data-space="power"><a class="nav-link" href="#power" data-tab="power"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.power"></span></a></li>
     <li class="nav-item" data-space="power"><a class="nav-link" href="#powerhistory" data-tab="powerhistory"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.powerhistory"></span></a></li>
+    <li class="nav-item" data-space="power"><a class="nav-link" href="#plan" data-tab="plan"><i class="nav-icon cil-map"></i> <span data-i18n="nav.plan"></span></a></li>
     <li class="nav-item" data-space="power"><a class="nav-link" href="#powerperiods" data-tab="powerperiods"><i class="nav-icon cil-calendar"></i> <span data-i18n="nav.powerperiods"></span></a></li>
     <li class="nav-title" data-space="home" data-i18n="nav.monitoring"></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#panel" data-tab="panel"><i class="nav-icon cil-speedometer"></i> <span data-i18n="nav.panel"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#temperatures" data-tab="temperatures"><i class="nav-icon cil-chart-line"></i> <span data-i18n="nav.temperatures"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#windows" data-tab="windows"><i class="nav-icon cil-window"></i> <span data-i18n="nav.windows"></span></a></li>
+    <li class="nav-item" data-space="home"><a class="nav-link" href="#plan" data-tab="plan"><i class="nav-icon cil-map"></i> <span data-i18n="nav.plan"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#thermostats" data-tab="thermostats"><i class="nav-icon cil-fire"></i> <span data-i18n="nav.thermostats"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#climate" data-tab="climate"><i class="nav-icon cil-graph"></i> <span data-i18n="nav.climate"></span></a></li>
     <li class="nav-item" data-space="home"><a class="nav-link" href="#energy" data-tab="energy"><i class="nav-icon cil-bolt"></i> <span data-i18n="nav.energy"></span></a></li>
@@ -532,6 +535,42 @@
       </section>
 
       <!-- CLIMATE -->
+      <section id="tab-plan" hidden>
+        <div class="card mb-4">
+          <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <strong data-i18n="nav.plan"></strong>
+            <span class="small text-body-secondary tabular" id="fp-totals"></span>
+            <div class="btn-group btn-group-sm ms-auto" role="group" data-segmented id="fp-metric" data-i18n-aria="chart.metric">
+              <button type="button" class="btn btn-outline-secondary active" data-fp-metric="temperature" aria-pressed="true" data-i18n="chart.temperature"></button>
+              <button type="button" class="btn btn-outline-secondary" data-fp-metric="humidity" aria-pressed="false" data-i18n="chart.humidity"></button>
+            </div>
+            <span class="small text-body-secondary" id="fp-status" aria-live="polite"></span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="fp-edit" aria-pressed="false" hidden><i class="cil-pencil"></i> <span></span></button>
+          </div>
+          <div class="d-flex flex-column flex-lg-row">
+            <div class="flex-grow-1 p-2 position-relative" style="min-width:0">
+              <svg id="fp-svg" class="fp-svg" role="img" data-i18n-aria="nav.plan"></svg>
+              <form class="fp-wall-edit" id="fp-wall-edit" novalidate hidden>
+                <label class="small fw-semibold mb-1" for="fp-wall-len" id="fp-wall-name"></label>
+                <div class="input-group input-group-sm">
+                  <input class="form-control" id="fp-wall-len" inputmode="decimal" autocomplete="off">
+                  <span class="input-group-text">m</span>
+                  <button type="button" class="btn btn-outline-secondary" id="fp-wall-lock"></button>
+                  <button type="submit" class="btn btn-primary" data-i18n-title="plan.apply" data-i18n-aria="plan.apply"><i class="cil-check-alt"></i></button>
+                </div>
+              </form>
+              <div class="fp-zoom btn-group-vertical btn-group-sm" id="fp-zoom" role="group" hidden>
+                <button type="button" class="btn btn-light" data-fp-zoom="in" data-i18n-title="chart.zoom_in" data-i18n-aria="chart.zoom_in"><i class="cil-zoom-in"></i></button>
+                <button type="button" class="btn btn-light" data-fp-zoom="out" data-i18n-title="chart.zoom_out" data-i18n-aria="chart.zoom_out"><i class="cil-zoom-out"></i></button>
+                <button type="button" class="btn btn-light" data-fp-zoom="fit" data-i18n-title="plan.fit" data-i18n-aria="plan.fit"><i class="cil-center-focus"></i></button>
+              </div>
+              <p class="fp-empty text-body-secondary small" id="fp-empty" hidden data-i18n="plan.empty"></p>
+            </div>
+            <div class="fp-side p-3" id="fp-side" hidden></div>
+          </div>
+        </div>
+      </section>
+
       <section id="tab-climate" hidden>
         <div class="row g-3 mb-4" id="mt-summary"></div>
         <div class="card mb-4">
@@ -700,14 +739,13 @@
       <!-- HOT WATER -->
       <section id="tab-water" hidden>
         <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-4" id="ag-cards"></div>
-        <div class="row g-4 mb-4">
-          <div class="col-lg-4">
-            <div class="card h-100">
+        <div class="mb-4" id="ag-panel" hidden>
+            <div class="card">
               <div class="card-header"><i class="cil-drop me-2"></i><strong id="ag-title" data-i18n="water.new"></strong></div>
               <div class="card-body">
-                <form id="ag-form" class="d-flex flex-column gap-3">
-                  <div><label class="form-label" for="ag-name" data-i18n="meter.name"></label><input class="form-control" id="ag-name" maxlength="40" required data-i18n-ph="water.name_ph"></div>
-                  <div>
+                <form id="ag-form" class="row g-3">
+                  <div class="col-md-4"><label class="form-label" for="ag-name" data-i18n="meter.name"></label><input class="form-control" id="ag-name" maxlength="40" required data-i18n-ph="water.name_ph"></div>
+                  <div class="col-md-4">
                     <label class="form-label" for="ag-kind" data-i18n="water.kind"></label>
                     <select class="form-select" id="ag-kind">
                       <option value="hot_water" data-i18n="water.kind_hot"></option>
@@ -715,9 +753,9 @@
                     </select>
                     <div class="form-text" data-i18n="water.kind_help"></div>
                   </div>
-                  <div><label class="form-label" for="ag-unit" data-i18n="meter.unit"></label><input class="form-control" id="ag-unit" maxlength="15" placeholder="m³"></div>
+                  <div class="col-md-4"><label class="form-label" for="ag-unit" data-i18n="meter.unit"></label><input class="form-control" id="ag-unit" maxlength="15" placeholder="m³"></div>
                   <input type="hidden" id="ag-editing">
-                  <div class="d-flex gap-2">
+                  <div class="col-12 d-flex gap-2">
                     <button class="btn btn-primary" type="submit" id="ag-save" data-i18n="create"></button>
                     <button class="btn btn-outline-secondary" type="button" id="ag-cancel" data-i18n="cancel" hidden></button>
                   </div>
@@ -725,13 +763,11 @@
                 <p class="small text-body-secondary mt-3 mb-0" data-i18n="water.help"></p>
               </div>
             </div>
-          </div>
-          <div class="col-lg-8">
-            <div class="card h-100">
-              <div class="card-header"><strong data-i18n="meter.history"></strong></div>
-              <div class="table-responsive"><table class="table table-hover align-middle mb-0 tabular" id="ag-table"></table></div>
-            </div>
-          </div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header d-flex align-items-center gap-2"><strong data-i18n="meter.history"></strong>
+            <button class="btn btn-sm btn-primary ms-auto text-nowrap" type="button" id="ag-new" aria-expanded="false" aria-controls="ag-panel"><i class="cil-plus me-1"></i><span data-i18n="water.new"></span></button></div>
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0 tabular" id="ag-table"></table></div>
         </div>
       </section>
 
@@ -932,7 +968,7 @@
             <div class="card-body">
               <p class="small text-body-secondary" data-i18n="power.plugs_help"></p>
               <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-                <thead><tr><th data-i18n="power.plug"></th><th data-i18n="sensor.state"></th><th data-i18n="sensor.signal"></th><th data-i18n="sensor.last"></th></tr></thead>
+                <thead><tr><th data-i18n="power.plug"></th><th data-i18n="power.room"></th><th data-i18n="sensor.state"></th><th data-i18n="sensor.signal"></th><th data-i18n="sensor.last"></th></tr></thead>
                 <tbody id="pw-signals"></tbody>
               </table></div>
             </div>
@@ -1337,6 +1373,7 @@
 <script src="/static/js/plants.js"></script>
 <script src="/static/js/power.js"></script>
 <script src="/static/js/encyclopedia.js"></script>
+<script src="/static/js/floorplan.js"></script>
 <script src="/static/js/sensors.js"></script>
 <script src="/static/js/home.js"></script>
 <script src="/static/js/references.js"></script>

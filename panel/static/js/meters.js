@@ -122,7 +122,7 @@ function htmlCardMeter(m, nowLocal) {
         <input type="datetime-local" class="form-control form-control-sm" name="date" value="${nowLocal}" required aria-label="${esc(t('timestamp'))}">
         ${withReset ? `<div class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="reset" id="resets-${esc(m.id)}"><label class="form-check-label" for="resets-${esc(m.id)}">${t(isWater(m) ? 'water.reset' : 'meter.reset')}</label>
           <div class="form-text mt-0">${t(isWater(m) ? 'water.reset_help' : 'meter.reset_help')}</div></div>` : ''}
-        <button class="btn btn-primary btn-sm" type="submit"><i class="cil-check me-1"></i>${t('meter.save_reading')}</button>
+        <button class="btn btn-primary btn-sm" type="submit" data-hold="hold.hint_save"><i class="cil-check me-1"></i>${t('meter.save_reading')}</button>
       </form>
     </div></div></div>`;
 }

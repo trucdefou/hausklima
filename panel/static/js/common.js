@@ -37,7 +37,7 @@ const DEFAULT_PALETTE = 'classic';
 let COLORS = PALETTES[DEFAULT_PALETTE].light;   // the chosen palette on the current theme
 const OUTDOOR_COLOR = '#8a93a2';
 const DAY = 864e5;
-const TABS = ['panel', 'temperatures', 'windows', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'power', 'powerhistory', 'powerperiods', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
+const TABS = ['panel', 'temperatures', 'windows', 'plan', 'thermostats', 'plants', 'planthistory', 'encyclopedia', 'power', 'powerhistory', 'powerperiods', 'climate', 'energy', 'readings', 'water', 'periods', 'settings'];
 // Dial positions: 0, ❄ (0.5, frost protection) and from 1 to 5 in half points
 const LEVEL_MARKS = [0, 0.5, 1, 2, 3, 4, 5];   // those carrying a number (or ❄) on the scale
 const FROST = 0.5;
