@@ -59,11 +59,11 @@ The sensors send their readings to Zigbee2MQTT. The dashboard receives them over
 
 **Dashboard**: current conditions in each room, the window indicator and the thermostat levels. The window of Bad is open.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard-desktop.png)
 
 **Temperatures**: history for a date range, with the window openings and the thermostat levels (dark mode).
 
-![Temperatures](docs/screenshots/temperatures.png)
+![Temperatures](docs/screenshots/temperatures-dark.png)
 
 **Windows**: openings with their duration and their effect on the temperature of the room.
 
