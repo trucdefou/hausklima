@@ -8,6 +8,7 @@ function paramsRange(sinceSel, untilSel) {
 }
 
 async function loadTemperatures() {
+  syncPreset('t');
   temperaturesLoaded = true;
   const sel = [...document.querySelectorAll('#t-sensors input:checked')].map(i => i.value);
   const p = paramsRange('#t-since', '#t-until');
@@ -49,8 +50,8 @@ function renderTempSummary(d) {
     for (const q of pts) { mn = Math.min(mn, q.y); mx = Math.max(mx, q.y); sum += q.y; }
     return `<div class="col-6 col-md-4 col-xl"><div class="border-start border-4 px-3" style="border-color:${colorDe[sid] || '#999'} !important">
       <div class="small text-body-secondary">${esc(nameOf(sid))}</div>
-      <div class="fw-semibold">${num(sum / pts.length, met.dec)} ${met.unit} <span class="small text-body-secondary fw-normal">${t('avg')}</span></div>
-      <div class="small text-body-secondary">${t('min')} ${num(mn, met.dec)} · ${t('max')} ${num(mx, met.dec)}</div></div></div>`;
+      <div class="fw-semibold">${count(`t-avg-${metric}-${sid}`, sum / pts.length, met.dec)} ${met.unit} <span class="small text-body-secondary fw-normal">${t('avg')}</span></div>
+      <div class="small text-body-secondary">${t('min')} ${count(`t-min-${metric}-${sid}`, mn, met.dec)} · ${t('max')} ${count(`t-max-${metric}-${sid}`, mx, met.dec)}</div></div></div>`;
   }).join('') || `<div class="col text-body-secondary small">${t('no_data')}</div>`;
 }
 
@@ -62,11 +63,10 @@ function showPageTemp() {
     <td>${fmtDateTime(f[i.timestamp])}</td><td>${roomLabel(f[i.sensor])}</td>
     <td class="text-end">${num(f[i.temperature])} °C</td><td class="text-end">${num(f[i.humidity], 0)} %</td>
     <td class="text-end">${f[i.battery] ? f[i.battery] + ' %' : '–'}</td>
-    <td class="text-end">${isManual(f[i.sensor]) ? `<button class="btn btn-sm btn-ghost-danger py-0" data-sensor="${esc(f[i.sensor])}" data-date="${esc(f[i.timestamp])}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>` : ''}</td></tr>`).join('')
+    <td class="text-end">${isManual(f[i.sensor]) ? `<button class="btn btn-sm btn-ghost-danger py-0" data-hold data-sensor="${esc(f[i.sensor])}" data-date="${esc(f[i.timestamp])}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}"><i class="cil-trash"></i></button>` : ''}</td></tr>`).join('')
     : emptyRow(6);
   drawPaginator('t-table', table, tableRows.length, showPageTemp);
 }
-$('#t-apply').addEventListener('click', loadTemperatures);
 $('#t-table').addEventListener('click', e => {
   const b = e.target.closest('button[data-date]');
   if (b) askAndDelete('/api/manual_readings?' + new URLSearchParams({ sensor: b.dataset.sensor, timestamp: b.dataset.date }), refresh);

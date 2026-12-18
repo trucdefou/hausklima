@@ -25,13 +25,13 @@ function renderEncyclopedia() {
         <div class="mt-auto pt-3 d-flex gap-2">
           ${f.builtin ? `<button class="btn btn-sm btn-outline-primary" data-copy-species="${esc(f.id)}"><i class="cil-copy me-1"></i>${t('species.duplicate')}</button>`
             : `<button class="btn btn-sm btn-outline-primary" data-edit-species="${esc(f.id)}"><i class="cil-pencil me-1"></i>${t('edit')}</button>
-               <button class="btn btn-sm btn-outline-danger" data-delete-species="${esc(f.id)}"><i class="cil-trash me-1"></i>${t('delete')}</button>`}
+               <button class="btn btn-sm btn-outline-danger" data-hold data-delete-species="${esc(f.id)}"><i class="cil-trash me-1"></i>${t('delete')}</button>`}
         </div>
       </div></div></div>`;
   }).join('') : `<div class="col-12"><p class="text-body-secondary">${t('species.no_match')}</p></div>`;
 }
 function showEncyclopedia() {
-  if (!speciesForm.editing) speciesForm.clear();
+  if (!speciesForm.editing) { speciesForm.clear(); showSpeciesForm(false, true); }
   renderEncyclopedia();
   const focus = hashParts()[1];
   if (focus) $('#pp-card-' + CSS.escape(focus))?.scrollIntoView({ block: 'center' });
@@ -51,7 +51,7 @@ function fillSpeciesForm(f, name) {
   }
 }
 const speciesForm = editForm('pp', {
-  url: '/api/species', texts: 'species', after: () => loadState(),
+  url: '/api/species', texts: 'species', after: () => { showSpeciesForm(false); return loadState(); },
   fill: f => fillSpeciesForm(f),
   read() {
     const bound = sel => { const v = $(sel).value.trim(); return v === '' ? null : Number(v); };
@@ -64,15 +64,30 @@ $('#pp-list').addEventListener('click', e => {
   const b = e.target.closest('[data-copy-species], [data-edit-species], [data-delete-species]');
   if (!b) return;
   const { copySpecies, editSpecies, deleteSpecies } = b.dataset, f = speciesById(copySpecies || editSpecies || deleteSpecies);
-  if (editSpecies) return speciesForm.open(f);
+  if (editSpecies) { speciesForm.open(f); return showSpeciesForm(true); }
   if (copySpecies) {
     // A preloaded species is not edited: it is copied into a new one of the user's
     speciesForm.clear();
     fillSpeciesForm(f, t('species.copy', { n: loc(f.name) }));
-    return $('#pp-name').focus();
+    return showSpeciesForm(true);
   }
   askAndDelete(`/api/species/${encodeURIComponent(f.id)}`, () => {
     if (speciesForm.editing === f.id) speciesForm.clear();
     return loadState();
   }, { question: t('species.confirm_delete', { n: loc(f.name) }) });
 });
+
+// The form stays folded away until a species is added, edited or copied; saving or cancelling folds it again
+function showSpeciesForm(open, instant) {
+  const panel = $('#pp-panel'), shown = !panel.hidden && panel.dataset.closing !== '1';
+  $('#pp-new').setAttribute('aria-expanded', open);
+  $('#pp-cancel').hidden = false;   // also closes a new one, not only an edit
+  if (instant) { panel.getAnimations().forEach(a => a.cancel()); delete panel.dataset.closing; panel.hidden = !open; }
+  else if (open !== shown) roller(panel, open);
+  if (open) {
+    panel.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('#pp-name').focus({ preventScroll: true });
+  }
+}
+$('#pp-new').addEventListener('click', () => { speciesForm.clear(); showSpeciesForm(true); });
+$('#pp-cancel').addEventListener('click', () => showSpeciesForm(false));

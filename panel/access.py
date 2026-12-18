@@ -14,7 +14,7 @@ LOGIN_PAGE = """<!doctype html>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
-<meta name="theme-color" content="#6366f1">
+<meta name="theme-color" content="#2a2d35">
 <script>(()=>{let t='auto';try{t=localStorage.getItem('theme')||'auto'}catch(e){}
 document.documentElement.setAttribute('data-coreui-theme',t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t)})()</script>
 <link rel="stylesheet" href="/static/vendor/coreui/coreui.min.css">

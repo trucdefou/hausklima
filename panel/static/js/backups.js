@@ -6,6 +6,7 @@ let backupTimer;
 function renderBackup() {
   const b = backup;
   $('#backup').hidden = !b?.available;
+  saveShell();
   if (!b?.available) return;
   $('#backup-warning').hidden = !b.problem;
   const last = b.last_success ? fmtDateTime(b.last_success) : t('backup.none');

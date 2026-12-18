@@ -8,7 +8,13 @@ body.loading [id^="tab-"]:not([hidden]) { opacity: .55; pointer-events: none; }
 #bar-load::before { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--cui-primary); border-radius: 2px; animation: bar-load 1.1s ease-in-out infinite; }
 @keyframes bar-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { [id^="tab-"]:not([hidden]) { animation: none; } #bar-load::before { animation-duration: 3s; } }
-.wrapper { transition: padding .15s; }
+/* Things that move on screen ease in and out; the sidebar and the content it pushes share the curve so they move together */
+.wrapper { transition: padding .15s ease-in-out; }
+/* Sliding between tabs (navigation.js): the page that leaves sits on top of the new one; nothing widens the page meanwhile */
+.body > .container-lg { position: relative; }
+.body > .container-lg.sliding { overflow-x: clip; }
+.tab-leaving { position: absolute; pointer-events: none; animation: none !important; }
+.sidebar { transition-timing-function: ease-in-out; }
 @media (min-width: 992px) { .sidebar.sidebar-fixed:not(.hide) ~ .wrapper { padding-inline-start: var(--cui-sidebar-width, 16rem); } }
 .sidebar-brand { font-weight: 600; font-size: 1.05rem; }
 .nav-icon[class*="cil-"] { font-size: 1.15rem; }
@@ -25,8 +31,19 @@ body.loading [id^="tab-"]:not([hidden]) { opacity: .55; pointer-events: none; }
 .table .col-effect { white-space: normal; min-width: 11rem; }
 /* Actions stay visible even when the table scrolls sideways */
 .table .col-actions { position: sticky; right: 0; background-color: var(--cui-card-bg, var(--cui-body-bg)); box-shadow: inset 1px 0 var(--cui-border-color); }
-.thermo-scale { position: relative; height: 1.1rem; font-size: .7rem; color: var(--cui-secondary-color); }
-.thermo-scale span { position: absolute; transform: translateX(-50%); line-height: 1; }
+/* Thermostat staircase (dashboard.js): eleven bars that grow; those up to the level light up in their colour, the
+   current one with a ring. Vertical swipes stay with the page */
+.thermo-steps { display: flex; align-items: flex-end; gap: 5px; height: 4rem; padding: 2px 0; touch-action: pan-y; cursor: grab;
+                user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; border-radius: .25rem; }
+.thermo-steps.dragging { cursor: grabbing; }
+.thermo-steps:focus-visible { outline: 3px solid var(--cui-primary); outline-offset: 4px; }
+.thermo-steps i { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--cui-secondary-bg); transition: background-color .15s, transform .15s; }
+.thermo-steps i.on { background: var(--c); }
+.thermo-steps i.cur { transform: scaleY(1.06); transform-origin: bottom; box-shadow: 0 0 0 2px var(--cui-card-bg, var(--cui-body-bg)), 0 0 0 4px var(--c); }
+.thermo-scale { display: flex; gap: 5px; font-size: .75rem; color: var(--cui-secondary-color); margin-top: .35rem; }
+.thermo-scale span { flex: 1; text-align: center; line-height: 1; }
+button.thermo-value { cursor: help; }
+.thermo-value[data-none] { background: var(--cui-tertiary-bg); color: var(--cui-secondary-color); border: 1px solid var(--cui-border-color); }
 .thermo-value { min-width: 2.6rem; text-align: center; }
 .thermo-value.pending { opacity: .6; }
 .flatpickr-day.selected, .flatpickr-day.selected:hover { background: var(--cui-primary); border-color: var(--cui-primary); }
@@ -85,3 +102,246 @@ body.viewer #nav-settings-items > li:not([data-access]) { display: none !importa
 .skeleton-chart.leaving { animation: none; opacity: 0; }
 .skeleton > :not([data-skeleton]) { animation: skeleton-enter .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .skeleton-bar, .skeleton-chart, .skeleton > :not([data-skeleton]) { animation: none; transition: none; } }
+/* Bottom bar on phones (navigation.js), within reach of the thumb; its "More" replaces the menu button of the header */
+.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1025; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+              background: var(--cui-body-bg); border-top: 1px solid var(--cui-border-color); padding-bottom: env(safe-area-inset-bottom); }
+.bottom-nav a, .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px;
+                                    min-width: 0; padding: 4px 2px; border: 0; background: none; font-size: .72rem; line-height: 1.2;
+                                    color: var(--cui-secondary-color); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.bottom-nav span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bottom-nav i { font-size: 1.35rem; }
+.bottom-nav .active { color: var(--cui-primary); font-weight: 600; }
+@media (max-width: 767.98px) {
+  .wrapper { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #toasts { margin-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #toggle-sidebar { display: none; }
+}
+/* Sliding highlight of a group of choices (segments.js): the group draws it under its buttons while it moves; the
+   button that arrives shows no background of its own until it is there, and the texts change colour as it passes */
+[data-segmented] { isolation: isolate; }
+[data-segmented].segment-sliding::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: var(--segment-x); top: var(--segment-y); width: var(--segment-w); height: var(--segment-h);
+  background: var(--segment-bg); border-radius: var(--segment-radius); transform-origin: left center;
+  animation: segment-slide .22s ease-in-out both; }
+@keyframes segment-slide { from { transform: translateX(var(--segment-dx)) scaleX(var(--segment-sx)); } }
+[data-segmented] > .segment-arriving { background-color: transparent !important; transition: none !important; animation: segment-text-in .22s ease-in-out both; }
+[data-segmented] > .segment-leaving { transition: none !important; animation: segment-text-out .22s ease-in-out both; }
+@keyframes segment-text-in { from { color: var(--cui-btn-color); } to { color: var(--cui-btn-active-color); } }
+@keyframes segment-text-out { from { color: var(--cui-btn-active-color); } to { color: var(--cui-btn-color); } }
+/* Hold to press (hold.js): the button's own pressed colour (red to delete, blue to open a window) fills it from left to
+   right at a steady pace while it is held, and empties quickly if it is let go; the text turns white as the fill
+   passes it. Done, the button gives a small pop */
+[data-hold] { position: relative; overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+[data-hold]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--cui-btn-active-bg, var(--cui-danger)); transform: scaleX(0); transform-origin: left center;
+                      transition: transform .2s ease-in-out; }
+[data-hold].holding::before, [data-hold].held::before { transform: scaleX(1); transition: transform var(--hold-ms) linear; }
+/* A button with text fills with a light tint, so the text stays readable over the edge of the fill; only when full it
+   turns solid. An icon alone fills solid and turns white as the fill passes its middle */
+[data-hold]:not(.hold-icon)::before { opacity: .22; }
+[data-hold]:not(.hold-icon).holding { color: var(--cui-btn-color) !important; }   /* CoreUI turns a pressed button's text white */
+[data-hold].held::before { opacity: 1; }
+[data-hold].hold-icon.holding { color: #fff !important; transition: color 0s calc(var(--hold-ms) / 2); }
+[data-hold].held { color: #fff !important; animation: hold-done .3s ease-out; }
+@keyframes hold-done { 40% { transform: scale(1.12); } }
+[data-hold].btn:active, [data-hold].btn.holding, [data-hold].btn.held { background-color: var(--cui-btn-bg) !important; }   /* CoreUI would paint it all at once */
+/* Window indicator of a room card (dashboard.js): only an icon. Closed, quiet grey; open, amber, with two strokes of
+   air drifting in through the tilted sash. Dashed when its sensor has no signal */
+.win-ind { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none; padding: 0; border: 0;
+           border-radius: .5rem; background: transparent; color: var(--cui-secondary-color); cursor: pointer;
+           --cui-btn-color: var(--cui-secondary-color); --cui-btn-active-bg: var(--cui-warning); }
+.win-ind:hover { background: var(--cui-tertiary-bg); color: var(--cui-body-color); }
+.win-ind.open { background: var(--cui-warning-bg-subtle); color: var(--cui-warning-text-emphasis);
+                --cui-btn-color: var(--cui-warning-text-emphasis); --cui-btn-active-bg: var(--cui-secondary); }
+.win-ind svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.win-ind .glint { opacity: .45; }
+.win-ind .sash { fill: currentColor; fill-opacity: .18; }
+.win-ind .air { animation: win-air 2.4s ease-in-out infinite; }
+.win-ind .air.late { animation-delay: 1.2s; }
+@keyframes win-air { 0% { opacity: 0; transform: translateX(-2px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .win-ind .air { animation: none; } }
+.win-ind.offline svg { stroke-dasharray: 2 2; opacity: .6; }
+.win-time { font-size: .8rem; font-weight: 600; color: var(--cui-warning-text-emphasis); font-variant-numeric: tabular-nums; }
+/* Room cards: the time of the last reading is a footnote; icon-font glyphs sit low/high on the text, so they are
+   centred on the lowercase letters of the line instead of resting on the baseline */
+.last-reading { font-size: .75rem; }
+#cards i[class^="cil-"], #cards i[class*=" cil-"] { display: inline-block; vertical-align: -.15em; line-height: 1; }
+
+/* App colour themes (appearance.js), chosen in the theme menu next to light/dark; the icon of the app takes the same
+   colours. Each theme sets an accent for light and for dark mode (deep on white, pastel on dark), the colour of the
+   sidebar and of the outdoor card. "original" keeps CoreUI's indigo and sets nothing */
+html[data-app-theme=grafito] { --app-accent: #a8456f; --app-on-accent: #fff; --app-accent-hover: #8f3a5e; --app-hero: #2a2d35;
+  --cui-primary: #a8456f; --cui-primary-rgb: 168,69,111; --cui-primary-text-emphasis: #6b2546; --cui-primary-bg-subtle: #f9dce8; --cui-primary-border-subtle: #e9a9c3;
+  --cui-link-color: #a8456f; --cui-link-color-rgb: 168,69,111; --cui-link-hover-color: #8f3a5e; --cui-link-hover-color-rgb: 143,58,94; }
+html[data-app-theme=grafito][data-coreui-theme=dark] { --app-accent: #f6c6d9; --app-on-accent: #2a2d35; --app-accent-hover: #f9d6e4; --app-hero: #343843;
+  --cui-primary: #f6c6d9; --cui-primary-rgb: 246,198,217; --cui-primary-text-emphasis: #fbe3ec; --cui-primary-bg-subtle: #4a2a38; --cui-primary-border-subtle: #8a5068;
+  --cui-link-color: #f6c6d9; --cui-link-color-rgb: 246,198,217; --cui-link-hover-color: #f9d6e4; --cui-link-hover-color-rgb: 249,214,228; }
+html[data-app-theme=grafito] { --app-side: #2a2d35; --app-side-accent: #f6c6d9; }
+html[data-app-theme=navy-pastel] { --app-accent: #4f4bb8; --app-on-accent: #fff; --app-accent-hover: #423fa0; --app-hero: #1e2a4a;
+  --cui-primary: #4f4bb8; --cui-primary-rgb: 79,75,184; --cui-primary-text-emphasis: #2f2c7a; --cui-primary-bg-subtle: #e3e2fb; --cui-primary-border-subtle: #a9a7ee;
+  --cui-link-color: #4f4bb8; --cui-link-color-rgb: 79,75,184; --cui-link-hover-color: #423fa0; --cui-link-hover-color-rgb: 66,63,160; }
+html[data-app-theme=navy-pastel][data-coreui-theme=dark] { --app-accent: #c7c6f5; --app-on-accent: #1e2a4a; --app-accent-hover: #d8d7f9; --app-hero: #26355c;
+  --cui-primary: #c7c6f5; --cui-primary-rgb: 199,198,245; --cui-primary-text-emphasis: #e5e4fc; --cui-primary-bg-subtle: #2f2f5a; --cui-primary-border-subtle: #6d6bb0;
+  --cui-link-color: #c7c6f5; --cui-link-color-rgb: 199,198,245; --cui-link-hover-color: #d8d7f9; --cui-link-hover-color-rgb: 216,215,249; }
+html[data-app-theme=navy-pastel] { --app-side: #1e2a4a; --app-side-accent: #c7c6f5; }
+html[data-app-theme=sorbet] { --app-accent: #c2477a; --app-on-accent: #fff; --app-accent-hover: #a83a67; --app-hero: #b8436f;
+  --cui-primary: #c2477a; --cui-primary-rgb: 194,71,122; --cui-primary-text-emphasis: #7a2048; --cui-primary-bg-subtle: #fde0ea; --cui-primary-border-subtle: #f2a5c1;
+  --cui-link-color: #c2477a; --cui-link-color-rgb: 194,71,122; --cui-link-hover-color: #a83a67; --cui-link-hover-color-rgb: 168,58,103; }
+html[data-app-theme=sorbet][data-coreui-theme=dark] { --app-accent: #f28fb1; --app-on-accent: #2b1620; --app-accent-hover: #f5a8c3; --app-hero: #4a2638;
+  --cui-primary: #f28fb1; --cui-primary-rgb: 242,143,177; --cui-primary-text-emphasis: #fbd0df; --cui-primary-bg-subtle: #4d2233; --cui-primary-border-subtle: #9c4d6b;
+  --cui-link-color: #f28fb1; --cui-link-color-rgb: 242,143,177; --cui-link-hover-color: #f5a8c3; --cui-link-hover-color-rgb: 245,168,195; }
+html[data-app-theme=sorbet] { --app-side: #4a2638; --app-side-accent: #f28fb1; }
+html[data-app-theme=navy] { --app-accent: #0369a1; --app-on-accent: #fff; --app-accent-hover: #075985; --app-hero: #0b2a5b;
+  --cui-primary: #0369a1; --cui-primary-rgb: 3,105,161; --cui-primary-text-emphasis: #0c4a6e; --cui-primary-bg-subtle: #dbeefe; --cui-primary-border-subtle: #7cc4ee;
+  --cui-link-color: #0369a1; --cui-link-color-rgb: 3,105,161; --cui-link-hover-color: #075985; --cui-link-hover-color-rgb: 7,89,133; }
+html[data-app-theme=navy][data-coreui-theme=dark] { --app-accent: #38bdf8; --app-on-accent: #082038; --app-accent-hover: #7dd3fc; --app-hero: #12366f;
+  --cui-primary: #38bdf8; --cui-primary-rgb: 56,189,248; --cui-primary-text-emphasis: #bae6fd; --cui-primary-bg-subtle: #0c3550; --cui-primary-border-subtle: #1f6f9c;
+  --cui-link-color: #38bdf8; --cui-link-color-rgb: 56,189,248; --cui-link-hover-color: #7dd3fc; --cui-link-hover-color-rgb: 125,211,252; }
+html[data-app-theme=navy] { --app-side: #0b2a5b; --app-side-accent: #38bdf8; }
+html[data-app-theme=warm] { --app-accent: #c2410c; --app-on-accent: #fff; --app-accent-hover: #9a3412; --app-hero: #c2410c;
+  --cui-primary: #c2410c; --cui-primary-rgb: 194,65,12; --cui-primary-text-emphasis: #7c2d12; --cui-primary-bg-subtle: #ffedd5; --cui-primary-border-subtle: #fdba74;
+  --cui-link-color: #c2410c; --cui-link-color-rgb: 194,65,12; --cui-link-hover-color: #9a3412; --cui-link-hover-color-rgb: 154,52,18; }
+html[data-app-theme=warm][data-coreui-theme=dark] { --app-accent: #fb923c; --app-on-accent: #2a1206; --app-accent-hover: #fdba74; --app-hero: #5a240e;
+  --cui-primary: #fb923c; --cui-primary-rgb: 251,146,60; --cui-primary-text-emphasis: #fed7aa; --cui-primary-bg-subtle: #4a2210; --cui-primary-border-subtle: #9a4a1e;
+  --cui-link-color: #fb923c; --cui-link-color-rgb: 251,146,60; --cui-link-hover-color: #fdba74; --cui-link-hover-color-rgb: 253,186,116; }
+html[data-app-theme=warm] { --app-side: #7c2d12; --app-side-accent: #fdba74; }
+html[data-app-theme]:not([data-app-theme=original]) .btn-primary {
+  --cui-btn-color: var(--app-on-accent); --cui-btn-bg: var(--app-accent); --cui-btn-border-color: var(--app-accent);
+  --cui-btn-hover-color: var(--app-on-accent); --cui-btn-hover-bg: var(--app-accent-hover); --cui-btn-hover-border-color: var(--app-accent-hover);
+  --cui-btn-active-color: var(--app-on-accent); --cui-btn-active-bg: var(--app-accent-hover); --cui-btn-active-border-color: var(--app-accent-hover);
+  --cui-btn-disabled-color: var(--app-on-accent); --cui-btn-disabled-bg: var(--app-accent); --cui-btn-disabled-border-color: var(--app-accent);
+  --cui-btn-focus-shadow-rgb: var(--cui-primary-rgb); }
+html[data-app-theme]:not([data-app-theme=original]) .btn-outline-primary {
+  --cui-btn-color: var(--app-accent); --cui-btn-border-color: var(--app-accent); --cui-btn-hover-color: var(--app-on-accent);
+  --cui-btn-hover-bg: var(--app-accent); --cui-btn-hover-border-color: var(--app-accent); --cui-btn-active-color: var(--app-on-accent);
+  --cui-btn-active-bg: var(--app-accent); --cui-btn-active-border-color: var(--app-accent); --cui-btn-disabled-color: var(--app-accent);
+  --cui-btn-disabled-border-color: var(--app-accent); --cui-btn-focus-shadow-rgb: var(--cui-primary-rgb); }
+html[data-app-theme]:not([data-app-theme=original]) .sidebar-dark {
+  --cui-body-bg: var(--app-side); --cui-secondary-bg: rgba(255, 255, 255, .1); --cui-tertiary-bg: rgba(255, 255, 255, .06);
+  --cui-tertiary-bg-translucent: rgba(255, 255, 255, .08); --cui-border-color: rgba(255, 255, 255, .1);
+  --cui-sidebar-nav-link-active-icon-color: var(--app-side-accent); }
+/* The outdoor card of the dashboard */
+.card-hero { background-color: var(--app-hero, var(--cui-info)); }
+/* Swatch of a theme in the menu: its icon */
+.app-theme-icon { width: 1.25rem; height: 1.25rem; flex: none; }
+
+/* Chart controls (charts.js): metric and a «Controls» button in sight, the rest unfolds below in labelled rows. On a
+   phone each row takes the full width, its label in a column and the button groups stretched to fill the rest */
+.chart-more { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--cui-border-color); }
+.chart-more[hidden] { display: none; }
+.chart-more { overflow: hidden; }   /* while it rolls open or shut */
+.controls-chevron { display: inline-block; font-size: .75em; transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+[aria-expanded=true] > .controls-chevron { transform: rotate(180deg); }
+.chart-more .ctl { display: flex; align-items: center; gap: .5rem; }
+.chart-more input[type=number] { width: 5.2rem; }
+[data-more-controls] { white-space: nowrap; }
+/* The controls share their header line with the full-screen button instead of pushing it onto a line of its own */
+[data-controls] { flex: 1 1 0; min-width: 0; }
+@media (max-width: 575.98px) {
+  .chart-more { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }   /* wrapping columns would size rows to their content */
+  .chart-more .ctl { flex-wrap: wrap; row-gap: .25rem; }
+  .chart-more .ctl > span:first-child { flex: 0 0 100%; }   /* the label above its row: the buttons get the whole width */
+  .chart-more .ctl .btn-group { flex: 1; min-width: 0; }
+  .chart-more .ctl .btn-group:has([data-zoom]) { flex: none; }
+  .chart-more .ctl { min-width: 0; }
+  .chart-more .ctl .btn-group .btn { flex: 1; min-width: 0; padding-left: .25rem; padding-right: .25rem; white-space: normal; line-height: 1.15; font-size: .75rem; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+  .chart-more .ctl .form-switch { flex: none; }
+  .chart-more input[type=number] { flex: 1; width: auto; min-width: 0; }
+  .chart-more > .ctl-filters { flex: none; }   /* in a column a basis of 100% would be the height */
+}
+
+/* Phone layout fixes. The period presets keep one row that scrolls sideways, instead of wrapping into uneven lines;
+   card headers put their title on its own line and share the row below evenly among their buttons */
+@media (max-width: 575.98px) {
+  [data-presets] { flex-wrap: nowrap !important; overflow-x: auto; width: 100%; scrollbar-width: none; margin: -2px; padding: 2px; }
+  [data-presets]::-webkit-scrollbar { display: none; }
+  [data-presets] > .btn { flex: none; }
+  .card-header.d-flex.flex-wrap:not(:has(.btn-compact)) > strong:first-child { flex-basis: 100%; }
+  .card-header.d-flex.flex-wrap > .btn:not([data-screen], .btn-compact) { flex: 1 1 0; margin-left: 0 !important; white-space: nowrap; }
+  /* Action rows in a card (Save · Restore · Delete…): the buttons stretch to fill each line instead of leaving gaps */
+  .card-body .d-flex.flex-wrap.gap-2:not([data-presets]) > .btn:not(.ms-auto) { flex: 1 1 auto; }
+}
+
+/* Folding chart controls: a section's own filters go first, across the whole width */
+.chart-more > .ctl-filters { flex: 0 0 100%; min-width: 0; padding-bottom: .5rem; border-bottom: 1px solid var(--cui-border-color-translucent); }
+.ctl-filters .form-label { margin-bottom: .25rem; }
+/* Space switcher in the phone header */
+.space-chevron { font-size: .7em; transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+[aria-expanded=true] > .space-chevron { transform: rotate(180deg); }
+/* Light / dark / auto as one segmented row in the theme menu */
+.theme-modes > .btn { white-space: nowrap; }
+.theme-modes i { display: inline-block; vertical-align: -.15em; line-height: 1; }
+/* With the controls unfolded the header grows: the full-screen button stays at the top, next to the first row */
+.card-header > [data-screen] { align-self: flex-start; }
+#t-sensors { column-gap: 1rem !important; row-gap: .25rem !important; }
+/* Menus grow out of the button that opened them (origin set by originMenus in components.js) */
+.dropdown-menu.menu-opening { will-change: scale, opacity; }
+.tip-wide { --cui-tooltip-max-width: 19rem; }
+.tip-wide .tooltip-inner { text-align: left; }
+#pp-new i { display: inline-block; vertical-align: -.15em; line-height: 1; }
+
+/* Compact buttons in a card header: a small square with the icon on a phone */
+#v-new i { display: inline-block; vertical-align: -.15em; line-height: 1; }
+/* Tables with swipe actions (swipe.js): on a phone each row is a block of the list, with no sideways scroll; its
+   buttons wait outside its right edge and come in with the row as it is swiped to the left */
+@media (max-width: 767.98px) {
+  .swipe-table, .swipe-table tbody { display: block; }
+  .swipe-table thead { display: none; }
+  .table-responsive:has(> .swipe-table) { overflow-x: visible; }
+  .swipe-table tr[data-swipe-row] { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "room dur" "start end" "effect effect" "note note";
+    column-gap: .75rem; padding: .6rem 1rem; position: relative; overflow: clip; touch-action: pan-y;   /* clip, not hidden: that would make it a scroll container and the browser would take the swipe */
+    border-bottom: 1px solid var(--cui-border-color); --swipe: 0px; }
+  .swipe-table tr[data-swipe-row] > td { display: block; border: 0; padding: 0; background: transparent; box-shadow: none; touch-action: pan-y;
+    transform: translateX(var(--swipe)); }
+  .swipe-table tr[data-swipe-row].swipe-snap > td { transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
+  .swipe-table td[data-label]::before { content: attr(data-label); display: block; font-size: .7rem; color: var(--cui-secondary-color); }
+  .swipe-table .c-room { grid-area: room; font-weight: 600; }
+  .swipe-table .c-dur { grid-area: dur; font-weight: 600; }
+  .swipe-table .c-start { grid-area: start; margin-top: .35rem; }
+  .swipe-table .c-end { grid-area: end; margin-top: .35rem; text-align: right; }
+  .swipe-table .c-end[data-label]::before { text-align: right; }
+  .swipe-table .c-effect { grid-area: effect; margin-top: .35rem; min-width: 0; font-size: .85rem; }
+  .swipe-table .c-note { grid-area: note; font-size: .85rem; color: var(--cui-secondary-color); }
+  .swipe-table .c-note:not(:has(.note-short:not(:empty))) { display: none; }
+  /* The buttons: big coloured blocks as tall as the row, filling exactly the space the row leaves as it moves aside
+     (so they grow while it is pulled further), split evenly */
+  .swipe-table tr[data-swipe-row] > td.col-actions { position: absolute; top: 0; bottom: 0; left: 100%; right: auto; width: calc(-1 * var(--swipe));
+    display: flex; align-items: stretch; gap: .4rem; padding: .4rem .5rem .4rem .4rem; box-shadow: none; background: transparent; overflow: clip; }
+  .swipe-table td.col-actions:empty { display: none; }
+  .swipe-table tr[data-swipe-row] > td.col-actions > .btn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center;
+    margin: 0; border: 0; border-radius: .6rem; color: #fff; white-space: nowrap; overflow: hidden; }
+  .swipe-table tr[data-swipe-row] > td.col-actions > .btn i { font-size: 1.25rem; }
+  .swipe-table tr[data-swipe-row] > td.col-actions > [data-edit] { background: var(--cui-secondary); }
+  .swipe-table tr[data-swipe-row] > td.col-actions > [data-delete] { background: var(--cui-danger); }
+  .swipe-table tr[data-swipe-row] > td.col-actions > [data-hold]::before { background: rgba(0, 0, 0, .28); }   /* the hold fill, darker on the red block */
+  .swipe-table tr[data-swipe-row] > td.col-actions > [data-close] { background: var(--cui-warning); color: #1f2329; font-weight: 600; }
+}
+
+/* Theme change (appearance.js, revealFrom): the new look grows in a circle over the old one, with no cross-fade */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 1; }
+/* The ⓘ with how to use a chart: out of the way, under the chart's bottom right corner */
+.chart-help-row { display: flex; justify-content: flex-end; margin-top: .25rem; margin-bottom: -.5rem; }
+.chart-help-row .btn { --cui-btn-padding-y: .15rem; --cui-btn-padding-x: .4rem; }
+.chart-help-row i, [data-more-controls] i { display: inline-block; vertical-align: -.15em; line-height: 1; }
+/* The panel cards of the last visit, shown while the first data arrives (dashboard.js, paintPanelSnapshot) */
+#cards { transition: opacity .3s ease-in-out; }
+#cards.stale { opacity: .55; }
+/* Before the scripts fill them in (texts, chart controls, the space in the header) the elements already take the
+   height they will have, so nothing below moves when the page comes to life */
+[data-i18n]:empty::before, [data-space-title]:empty::before { content: "\00a0"; }
+[data-controls]:empty { min-height: calc(.875rem * 1.5 + .5rem + 2px); }   /* one row of small buttons */
+[data-space-icon]:not([class*="cil-"])::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -.125em; }
+/* A reload of the panel already shows the cards of the last visit: the page does not rise into place */
+#tab-panel.no-entry { animation: none; }
+[data-space-icon] { line-height: 1; }   /* as an icon has: before it gets one it would make the header taller */
+/* Every icon takes its square (the font's glyphs are 1em wide) even before the icon font has loaded, so the text
+   next to it does not shift when the icons appear */
+[class^="cil-"], [class*=" cil-"] { display: inline-block; min-width: 1em; text-align: center; }
+
+/* Sidebar highlight gliding between items (navigation.js glideMenuMark) */
+.sidebar-nav.nav-gliding { position: relative; }
+.sidebar-nav.nav-gliding .nav-link { position: relative; }
+.sidebar-nav.nav-gliding .nav-link.active { background: transparent; }
+.sidebar-nav:is(.nav-gliding, .nav-settled) .nav-link { transition: none; }
+.sidebar-nav .nav-mark { position: absolute; pointer-events: none; list-style: none;
+  background: var(--cui-sidebar-nav-link-active-bg); border-radius: var(--cui-sidebar-nav-link-border-radius); }

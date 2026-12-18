@@ -9,6 +9,7 @@ function windowEffect(i) {
 }
 
 async function loadWindows() {
+  syncPreset('v');
   const p = paramsRange('#v-since', '#v-until');
   if ($('#v-sensor').value) p.set('sensor', $('#v-sensor').value);
   $('#v-download').href = '/api/windows.csv?' + p + '&lang=' + lang;
@@ -25,19 +26,19 @@ async function loadWindows() {
   const avgDrop = drops.length ? drops.reduce((a, b) => a + b, 0) / drops.length : null;
   const humDrops = windowList.map(v => v.impact?.hum_drop).filter(x => x != null);
   const avgHumDrop = humDrops.length ? humDrops.reduce((a, b) => a + b, 0) / humDrops.length : null;
-  $('#v-summary').innerHTML = widget(t('total'), t('n_openings', { n: windowList.length }), t('open_total', { d: minutesText(totalMin) }), 'var(--cui-primary)') +
-    widget(t('window.avg_drop'), avgDrop == null ? '–' : `−${num(avgDrop)} °C`, t('window.avg_drop_sub'), 'var(--cui-info)') +
-    widget(t('window.avg_hum_drop'), avgHumDrop == null ? '–' : `−${num(avgHumDrop)} ${t('met.points')}`, t('window.hum_drop_sub', { n: humDrops.length }), 'var(--cui-info)') +
-    Object.entries(totals).map(([sid, x]) => widget(esc(nameOf(sid)), t('n_openings', { n: x.n }), minutesText(x.min), colorDe[sid] || '#999')).join('');
+  $('#v-summary').innerHTML = widget(t('total'), t('n_openings', { n: count('v-n', windowList.length, 0) }), t('open_total', { d: minutesText(totalMin) }), 'var(--cui-primary)') +
+    widget(t('window.avg_drop'), avgDrop == null ? '–' : `−${count('v-drop', avgDrop)} °C`, t('window.avg_drop_sub'), 'var(--cui-info)') +
+    widget(t('window.avg_hum_drop'), avgHumDrop == null ? '–' : `−${count('v-hum-drop', avgHumDrop)} ${t('met.points')}`, t('window.hum_drop_sub', { n: humDrops.length }), 'var(--cui-info)') +
+    Object.entries(totals).map(([sid, x]) => widget(esc(nameOf(sid)), t('n_openings', { n: count('v-n-' + sid, x.n, 0) }), minutesText(x.min), colorDe[sid] || '#999')).join('');
 
   $('#v-table').innerHTML = `<thead><tr><th>${t('room')}</th><th>${t('opening')}</th><th>${t('closing')}</th><th class="text-end">${t('duration')}</th><th class="col-effect" title="${esc(t('window.effect_help'))}">${t('window.effect')} <i class="cil-info ms-1 text-body-secondary" role="img" tabindex="0" title="${esc(t('window.precision'))}" aria-label="${esc(t('window.precision'))}"></i></th><th>${t('note')}</th><th class="text-end col-actions">${t('actions')}</th></tr></thead><tbody>` +
-    (windowList.length ? windowList.map(v => `<tr>
-      <td>${roomLabel(v.sensor)}</td>
-      <td>${fmtDateTime(v.start_at)}</td>
-      <td>${v.end_at ? fmtDateTime(v.end_at) : `<span class="badge text-bg-warning">${t('open_min')}</span>`}</td>
-      <td class="text-end">${duration(v.start_at, v.end_at)}</td>
-      <td class="tabular col-effect">${windowEffect(v.impact)}</td>
-      <td class="note"><span class="note-short" title="${esc(v.note)}">${esc(v.note)}</span></td>
+    (windowList.length ? windowList.map(v => `<tr data-swipe-row>
+      <td class="c-room">${roomLabel(v.sensor)}</td>
+      <td class="c-start" data-label="${esc(t('opening'))}">${fmtDateTime(v.start_at)}</td>
+      <td class="c-end" data-label="${esc(t('closing'))}">${v.end_at ? fmtDateTime(v.end_at) : `<span class="badge text-bg-warning">${t('open_min')}</span>`}</td>
+      <td class="text-end c-dur">${duration(v.start_at, v.end_at)}</td>
+      <td class="tabular col-effect c-effect" data-label="${esc(t('window.effect'))}">${windowEffect(v.impact)}</td>
+      <td class="note c-note"><span class="note-short" title="${esc(v.note)}">${esc(v.note)}</span></td>
       <td class="text-end col-actions">
         ${v.end_at || state.sensors.find(s => s.id === v.sensor)?.window_sensor ? '' : `<button class="btn btn-sm btn-warning" data-close="${esc(v.id)}">${t('close_btn')}</button>`}
         ${editButton('edit', v.id)}
@@ -58,7 +59,6 @@ $('#v-table').addEventListener('click', async e => {
     await refresh();
   } catch (err) { toast(err.message); }
 });
-$('#v-apply').addEventListener('click', loadWindows);
 $('#v-new').addEventListener('click', () => openDialog());
 $('#p-manual').addEventListener('click', () => openDialog());
 document.querySelectorAll('[data-save-now]').forEach(b => b.addEventListener('click', async () => {

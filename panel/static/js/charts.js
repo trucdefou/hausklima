@@ -9,11 +9,100 @@ function chartTheme() {
   };
 }
 
-// Destroys the chart on a canvas (if any) and creates a new one, kept in `charts`
+// Creates the chart on a canvas, kept in `charts`. When the same kind of chart is already on screen (a switch of
+// metric, period, language…) it is not rebuilt but morphed into the new one: see morphChart. Large charts, hidden
+// ones and reduced motion skip the morph: thousands of moving points would stutter on a phone.
+const MORPH_MS = 500, MORPH_MAX_POINTS = 25000, MORPH_FRAME_POINTS = 1500;
 function renderChart(id, type, data, options) {
-  charts[id]?.destroy();
-  return charts[id] = new Chart(document.getElementById(id), {
+  const old = charts[id], canvas = document.getElementById(id);
+  const points = data.datasets.reduce((n, d) => n + (d.data?.length || 0), 0);
+  const morph = old && old.canvas === canvas && old.config.type === type && canvas.offsetParent && points <= MORPH_MAX_POINTS
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (morph) return morphChart(old, data, { animation: false, maintainAspectRatio: false, ...options });
+  old?.destroy();
+  return charts[id] = new Chart(canvas, {
     type, data, options: { animation: false, maintainAspectRatio: false, ...options },
+  });
+}
+
+// Morph: everything moves together, not only the lines. Chart.js would animate the points but put the axes, the side
+// labels and what our plugins draw (reference lines, window bands) straight at their new place, which flickers. So
+// each frame draws the whole chart, with every value and every axis limit part of the way from where it was to where
+// it goes. The target is found by laying the chart out once with the new data, in the same task (nothing is painted).
+const easeInOutCubic = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+function morphChart(chart, data, options) {
+  cancelAnimationFrame(chart.$morph);
+  const from = { scales: {}, sets: chart.data.datasets.map(d => ({ label: d.label, data: d.data })) };
+  for (const [id, sc] of Object.entries(chart.scales)) from.scales[id] = [sc.min, sc.max];
+  chart.data = data;
+  chart.options = options;
+  chart.update('none');
+  const to = {};
+  for (const [id, sc] of Object.entries(chart.scales)) to[id] = [sc.min, sc.max];
+  const finals = data.datasets.map(d => d.data);
+  // While it moves, long lines are drawn from every n-th point only (one frame with thousands of points would take too
+  // long on a phone and the morph would jump); the last frame brings back every point
+  const total = finals.reduce((n, d) => n + (d?.length || 0), 0), step = Math.ceil(total / MORPH_FRAME_POINTS);
+  const thin = d => step > 1 && d?.length && typeof d[0] === 'object' ? d.filter((p, i) => i % step === 0 || i === d.length - 1 || p?.y == null) : d;
+  const moving = finals.map(thin);
+  const starts = data.datasets.map((d, j) => startValues(from.sets.find(o => o.label === d.label) || from.sets[j], moving[j]));
+  // The in-between axis limits are put on the scales by morphAxesPlugin, not in the options: the zoom plugin and draw()
+  // read the options to tell a zoom, and Chart.js rebuilds them on every update anyway
+  const ids = Object.keys(to).filter(id => from.scales[id] && chart.scales[id].type !== 'category');   // categories have no in-between
+  let t0 = null;
+  const frame = now => {
+    t0 ??= now;   // from the first frame: its timestamp may be earlier than performance.now() at the call
+    const k = Math.min(1, (now - t0) / MORPH_MS), e = easeInOutCubic(k);
+    if (k < 1) {
+      chart.$morphLimits = Object.fromEntries(ids.map(id => [id, from.scales[id].map((v, n) => v + (to[id][n] - v) * e)]));
+      data.datasets.forEach((d, j) => { d.data = starts[j] ? blend(starts[j], moving[j], e) : moving[j]; });
+      chart.update('none');
+      chart.$morph = requestAnimationFrame(frame);
+      return;
+    }
+    delete chart.$morphLimits;
+    data.datasets.forEach((d, j) => { d.data = finals[j]; });
+    chart.update('none');
+  };
+  chart.$morph = requestAnimationFrame(frame);
+  return chart;
+}
+// Holds each scale at the limits of the current morph frame (after Chart.js works out its own, and after the ticks,
+// which would round them outwards); ticks outside are dropped
+const morphAxesPlugin = {
+  id: 'morphAxes',
+  afterDataLimits(chart, { scale }) { const l = chart.$morphLimits?.[scale.id]; if (l) [scale.min, scale.max] = l; },
+  afterBuildTicks(chart, { scale }) {
+    const l = chart.$morphLimits?.[scale.id];
+    if (!l) return;
+    [scale.min, scale.max] = l;
+    scale.ticks = scale.ticks.filter(t => t.value >= l[0] - 1e-9 && t.value <= l[1] + 1e-9);
+  },
+};
+// Where each new value starts from: for points {x, y} the old line's value at that x (so a change of period slides
+// along time), for plain numbers (bars) the old value at the same place. Null when there is nothing to start from.
+function startValues(old, next) {
+  if (!old?.data?.length || !next?.length) return null;
+  const pt = v => v && typeof v === 'object';
+  if (!pt(next[0])) return old.data.length === next.length && !pt(old.data[0]) ? old.data.map(Number) : null;
+  const xs = old.data.filter(p => pt(p) && p.y != null && isFinite(p.x));
+  if (!xs.length) return null;
+  const at = x => {
+    if (x <= xs[0].x) return xs[0].y;
+    if (x >= xs[xs.length - 1].x) return xs[xs.length - 1].y;
+    let lo = 0, hi = xs.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; xs[mid].x <= x ? lo = mid : hi = mid; }
+    const a = xs[lo], b = xs[hi];
+    return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x || 1);
+  };
+  return next.map(p => pt(p) && p.y != null ? at(p.x) : null);
+}
+function blend(start, final, e) {
+  return final.map((p, i) => {
+    const s = start[i];
+    if (s == null || p == null) return p;
+    if (typeof p !== 'object') return s + (p - s) * e;
+    return p.y == null ? p : { ...p, y: s + (p.y - s) * e };
   });
 }
 
@@ -110,6 +199,8 @@ const bandsPlugin = {
     const line = px => { ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); };
     for (const b of opts.bands || []) {
       if (withLine.has(b.sid) && !visible.has(b.sid)) continue;
+      const focus = focusIn(chart);
+      if (focus && b.sid !== focus) continue;
       const x1 = x.getPixelForValue(b.since), x2 = x.getPixelForValue(b.until);
       if (x2 < a.left || x1 > a.right) continue;
       ctx.globalAlpha = 0.15;
@@ -211,7 +302,78 @@ const referencesPlugin = {
     ctx.restore();
   },
 };
-Chart.register(bandsPlugin, noDataPlugin, hideTooltipPlugin, referencesPlugin);
+// Name and latest value of each line at its right end, in place of a legend: the eye does not have to go back and
+// forth between line and legend. Touching a name brings that room to the front and dims the others (its windows and
+// thermostat too); touching it again shows all. Narrow charts keep the legend, since the names would take a third of it.
+const LABEL_FONT = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+const DIRECT_MIN_WIDTH = 480, LABEL_GAP = 14;
+let measureCtx;
+function textWidth(text) {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  measureCtx.font = LABEL_FONT;
+  return measureCtx.measureText(text).width;
+}
+const focusOf = {};   // canvas id -> room in front, kept when the chart is drawn again
+const focusIn = chart => chart.options.plugins.directLabels?.focus || null;
+const dimColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c + '33' : c;
+function applyFocus(datasets, focus) {
+  for (const d of datasets) {
+    d.$color ??= d.borderColor;
+    d.borderColor = d.backgroundColor = focus && d.sid !== focus ? dimColor(d.$color) : d.$color;
+  }
+}
+const directLabelsPlugin = {
+  id: 'directLabels',
+  afterDatasetsDraw(chart, args, opts) {
+    chart.$labelBoxes = [];
+    if (!opts?.enabled) return;
+    const { ctx, chartArea: a, scales: { x, y } } = chart;
+    const items = [];
+    chart.data.datasets.forEach((d, i) => {
+      if (d.thermostat || !chart.isDatasetVisible(i)) return;
+      // The last point inside the visible stretch (it changes with zoom and pan)
+      let p = null;
+      for (let k = d.data.length - 1; k >= 0; k--) if (d.data[k].x <= x.max) { if (d.data[k].x >= x.min) p = d.data[k]; break; }
+      if (!p) return;
+      const py = Math.min(Math.max(y.getPixelForValue(p.y), a.top), a.bottom);
+      items.push({ d, px: Math.min(x.getPixelForValue(p.x), a.right), py, y: py, text: `${d.label} ${opts.format(p.y)}` });
+    });
+    // Spread the names so they never overlap: push down, then back up from the bottom edge
+    items.sort((p, q) => p.py - q.py);
+    for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + LABEL_GAP);
+    for (let i = items.length - 1; i >= 0; i--) items[i].y = Math.min(items[i].y, i === items.length - 1 ? a.bottom : items[i + 1].y - LABEL_GAP);
+    const lx = chart.width - opts.width + 8;
+    ctx.save();
+    ctx.font = LABEL_FONT;
+    ctx.textBaseline = 'middle';
+    for (const it of items) {
+      const focus = focusIn(chart), dimmed = focus && it.d.sid !== focus;
+      // A faint guide from the end of the line to its name, when they are not side by side
+      if (lx - it.px > 14 || Math.abs(it.y - it.py) > 3) {
+        ctx.globalAlpha = dimmed ? 0.15 : 0.4;
+        ctx.strokeStyle = it.d.$color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(it.px + 3, it.py); ctx.lineTo(lx - 4, it.y); ctx.stroke();
+      }
+      ctx.globalAlpha = dimmed ? 0.4 : 1;
+      ctx.fillStyle = it.d.$color;
+      ctx.fillText(it.text, lx, it.y);
+      chart.$labelBoxes.push({ sid: it.d.sid, x: lx - 4, y: it.y - LABEL_GAP / 2, w: ctx.measureText(it.text).width + 8, h: LABEL_GAP });
+    }
+    ctx.restore();
+  },
+  afterEvent(chart, args) {
+    const e = args.event, hit = (chart.$labelBoxes || []).find(b => e.x >= b.x && e.x <= b.x + b.w && e.y >= b.y && e.y <= b.y + b.h);
+    if (e.type === 'mousemove') chart.canvas.style.cursor = hit ? 'pointer' : '';
+    if (e.type !== 'click' || !hit) return;
+    const focus = focusOf[chart.canvas.id] = focusIn(chart) === hit.sid ? null : hit.sid;
+    chart.options.plugins.directLabels.focus = focus;
+    applyFocus(chart.data.datasets, focus);
+    chart.update('none');
+  },
+};
+Chart.register(bandsPlugin, noDataPlugin, hideTooltipPlugin, referencesPlugin, directLabelsPlugin, morphAxesPlugin);
 if (window.ChartZoom) Chart.register(window.ChartZoom);
 
 // Metrics that can be plotted with the same chart
@@ -329,34 +491,77 @@ function htmlControls(id) {
   const metric = m => `<button type="button" class="btn btn-outline-secondary ${v.metric === m ? 'active' : ''}" data-metric="${m}" aria-pressed="${v.metric === m}">${t('chart.' + m)}</button>`;
   const mode = m => `<button type="button" class="btn btn-outline-secondary ${v.mode === m ? 'active' : ''}" data-mode="${m}" aria-pressed="${v.mode === m}">${{ x: 'X', y: 'Y', xy: 'X+Y' }[m]}</button>`;
   const layer = k => `<button type="button" class="btn btn-outline-secondary ${v[k] ? 'active' : ''}" data-layer="${k}" aria-pressed="${!!v[k]}">${t('chart.' + k)}</button>`;
-  return `<div class="d-flex flex-wrap align-items-center gap-2 small">
-    <div class="btn-group btn-group-sm" role="group" aria-label="${esc(t('chart.metric'))}">${metric('temperature')}${metric('humidity')}</div>
-    <div class="vr mx-1 d-none d-sm-block"></div>
-    <span class="text-body-secondary">${t('chart.zoom_axis')}</span>
-    <div class="btn-group btn-group-sm" role="group" aria-label="${esc(t('chart.zoom_axis'))}">${mode('x')}${mode('y')}${mode('xy')}</div>
-    <div class="btn-group btn-group-sm" role="group">
-      <button type="button" class="btn btn-outline-secondary" data-zoom="out" title="${esc(t('chart.zoom_out'))}" aria-label="${esc(t('chart.zoom_out'))}"><i class="cil-zoom-out"></i></button>
-      <button type="button" class="btn btn-outline-secondary" data-zoom="in" title="${esc(t('chart.zoom_in'))}" aria-label="${esc(t('chart.zoom_in'))}"><i class="cil-zoom-in"></i></button>
+  // Only the metric stays in sight; zoom, Y axis and layers fold away behind one button, so the chart header stays light
+  const open = openControls.has(id);
+  return `<div class="chart-controls small">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group" data-segmented aria-label="${esc(t('chart.metric'))}">${metric('temperature')}${metric('humidity')}</div>
+      <div class="ms-auto d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-reset="${id}" hidden><i class="cil-zoom-out me-1"></i>${t('chart.reset')}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary ${open ? 'active' : ''}" data-more-controls aria-expanded="${open}" aria-controls="ctl-more-${id}" title="${esc(t('chart.controls'))}" aria-label="${esc(t('chart.controls'))}">
+          <i class="cil-options"></i><span class="d-none d-sm-inline ms-1">${t('chart.controls')}</span><i class="cil-chevron-bottom ms-1 controls-chevron"></i></button>
+      </div>
     </div>
-    <div class="vr mx-1 d-none d-sm-block"></div>
-    <span class="text-body-secondary">${t('chart.axis_y')}</span>
-    <div class="form-check form-switch mb-0">
-      <input class="form-check-input" type="checkbox" role="switch" id="yauto-${id}" data-yauto ${ey.yAuto ? 'checked' : ''}>
-      <label class="form-check-label" for="yauto-${id}">${t('chart.auto')}</label>
+    <div class="chart-more" id="ctl-more-${id}" ${open ? '' : 'hidden'}>
+      <div class="ctl"><span class="text-body-secondary">${t('chart.zoom_axis')}</span>
+        <div class="btn-group btn-group-sm" role="group" data-segmented aria-label="${esc(t('chart.zoom_axis'))}">${mode('x')}${mode('y')}${mode('xy')}</div>
+        <div class="btn-group btn-group-sm" role="group">
+          <button type="button" class="btn btn-outline-secondary" data-zoom="out" title="${esc(t('chart.zoom_out'))}" aria-label="${esc(t('chart.zoom_out'))}"><i class="cil-zoom-out"></i></button>
+          <button type="button" class="btn btn-outline-secondary" data-zoom="in" title="${esc(t('chart.zoom_in'))}" aria-label="${esc(t('chart.zoom_in'))}"><i class="cil-zoom-in"></i></button>
+        </div></div>
+      <div class="ctl"><span class="text-body-secondary">${t('chart.axis_y')}</span>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="yauto-${id}" data-yauto ${ey.yAuto ? 'checked' : ''}>
+          <label class="form-check-label" for="yauto-${id}">${t('chart.auto')}</label>
+        </div>
+        <input type="number" class="form-control form-control-sm" step="0.5" data-ymin value="${esc(ey.yMin)}" placeholder="${esc(t('min'))}" aria-label="${esc(t('chart.axis_y') + ' ' + t('min'))}" ${ey.yAuto ? 'disabled' : ''}>
+        <input type="number" class="form-control form-control-sm" step="0.5" data-ymax value="${esc(ey.yMax)}" placeholder="${esc(t('max'))}" aria-label="${esc(t('chart.axis_y') + ' ' + t('max'))}" ${ey.yAuto ? 'disabled' : ''}></div>
+      <div class="ctl"><span class="text-body-secondary">${t('chart.show')}</span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="${esc(t('chart.show'))}">${layer('thermostats')}${layer('windows')}${layer('reference')}</div></div>
     </div>
-    <input type="number" class="form-control form-control-sm" style="width:5.2rem" step="0.5" data-ymin value="${esc(ey.yMin)}" placeholder="${esc(t('min'))}" aria-label="${esc(t('chart.axis_y') + ' ' + t('min'))}" ${ey.yAuto ? 'disabled' : ''}>
-    <input type="number" class="form-control form-control-sm" style="width:5.2rem" step="0.5" data-ymax value="${esc(ey.yMax)}" placeholder="${esc(t('max'))}" aria-label="${esc(t('chart.axis_y') + ' ' + t('max'))}" ${ey.yAuto ? 'disabled' : ''}>
-    <div class="vr mx-1 d-none d-sm-block"></div>
-    <span class="text-body-secondary">${t('chart.show')}</span>
-    <div class="btn-group btn-group-sm" role="group" aria-label="${esc(t('chart.show'))}">${layer('thermostats')}${layer('windows')}${layer('reference')}</div>
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-reset="${id}" hidden><i class="cil-zoom-out me-1"></i>${t('chart.reset')}</button>
   </div>`;
 }
+// How to use the chart (zoom, window bands, thermostat line, focus) in a tooltip of the ⓘ button, not in a line of text
+// under every chart: hover or focus shows it, a tap too (on a phone there is no hover)
+const chartHelpText = () => [t('chart.help'), `${t('panel.bands')} ${t('chart.help_thermo')}`, t('chart.focus_help')]
+  .map(esc).join('<br>');
+function chartHelpTip(b) {
+  b.removeAttribute('title');   // the tooltip replaces the browser's own
+  return coreui.Tooltip.getOrCreateInstance(b, { title: chartHelpText, html: true, trigger: 'hover focus', placement: 'bottom', customClass: 'tip-wide' });
+}
+document.addEventListener('pointerover', e => { const b = e.target.closest?.('[data-chart-help]'); if (b) chartHelpTip(b); });
+document.addEventListener('focusin', e => { const b = e.target.closest?.('[data-chart-help]'); if (b && !coreui.Tooltip.getInstance(b)) chartHelpTip(b).show(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-chart-help]');
+  if (!b) return;
+  const tip = chartHelpTip(b);
+  if (!b.getAttribute('aria-describedby')) tip.show();
+  clearTimeout(b.helpTimer);
+  if (e.pointerType !== 'mouse') b.helpTimer = setTimeout(() => tip.hide(), 6000);
+});
+// Charts whose extra controls are unfolded (kept across redraws)
+const openControls = new Set();
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-more-controls]');
+  if (!b) return;
+  const id = b.closest('[data-controls]').dataset.controls, panel = $('#ctl-more-' + id), open = panel.hidden || panel.dataset.closing === '1';
+  open ? openControls.add(id) : openControls.delete(id);
+  b.setAttribute('aria-expanded', open); b.classList.toggle('active', open);
+  roller(panel, open);
+});
 function renderControls() {
   document.querySelectorAll('[data-controls]').forEach(el => {
-    el.innerHTML = htmlControls(el.dataset.controls);
+    fillControls(el);
     updateButtonReset(el.dataset.controls);
   });
+}
+// Draws the controls of a chart. A section can add its own (the filters of Temperatures, data-controls-extra): that
+// element is kept, with its state and handlers, and put back at the top of the folding panel each time
+function fillControls(el) {
+  const id = el.dataset.controls;
+  const extra = el.querySelector('[data-controls-extra]') || document.querySelector(`[data-controls-extra="${id}"]`);
+  el.innerHTML = htmlControls(id);
+  if (extra) $('#ctl-more-' + id).prepend(extra);
 }
 
 document.addEventListener('click', e => {
@@ -368,7 +573,7 @@ document.addEventListener('click', e => {
     if (v.metric === bMet.dataset.metric) return;
     v.metric = bMet.dataset.metric;
     saveView(id);
-    cont.innerHTML = htmlControls(id);      // the Y axis shows the saved range of the other metric
+    fillControls(cont);      // the Y axis shows the saved range of the other metric
     if (lastDraw[id]) draw(id, ...lastDraw[id], { keepY: false });
     if (id === 'chart-temp' && lastDraw[id]) renderTempSummary(lastDraw[id][0]);
     return;
@@ -482,10 +687,29 @@ function draw(id, data, windows, range, options = {}) {
   }));
   const theme = chartTheme(), { text, grid } = theme;
   const onZoomChange = () => updateButtonReset(id);
+  // Room names at the end of the lines on wide charts, legend on narrow ones (see directLabelsPlugin)
+  const labelFormat = v => `${num(v, met.dec)} ${met.unit}`;
+  const labelWidth = Math.ceil(Math.max(0, ...datasets.filter(d => !d.thermostat).map(d => textWidth(`${d.label} ${labelFormat(-88.8)}`)))) + 14;
+  const direct = width => datasets.length > 0 && width >= DIRECT_MIN_WIDTH && labelWidth < width / 3;
+  const directNow = direct(document.getElementById(id).parentElement.clientWidth);
+  const focus = directNow && datasets.some(d => d.sid === focusOf[id]) ? focusOf[id] : null;
+  applyFocus(datasets, focus);
+  if (directNow) for (const d of datasets) d.hidden = false;   // with no legend, nothing could show them again
 
   const chart = renderChart(id, 'line', { datasets }, {
     parsing: false, normalized: true,
     interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    layout: { padding: { right: directNow ? labelWidth : 0 } },
+    // Crossing the width limit (rotating the phone, full screen) switches between names and legend
+    onResize: (ch, size) => {
+      const on = direct(size.width);
+      if (on === ch.options.plugins.directLabels.enabled) return;
+      ch.options.plugins.directLabels.enabled = on;
+      ch.options.plugins.legend.display = !on;
+      ch.options.layout.padding = { right: on ? labelWidth : 0 };
+      if (on) ch.data.datasets.forEach((d, i) => ch.setDatasetVisibility(i, true));
+      else if (focusIn(ch)) { ch.options.plugins.directLabels.focus = focusOf[id] = null; applyFocus(ch.data.datasets, null); }
+    },
     scales: {
       x: timeAxis(theme, range[0], range[1]),
       y: { min: yConfig.min, max: yConfig.max, grace: '5%',
@@ -504,7 +728,9 @@ function draw(id, data, windows, range, options = {}) {
     plugins: {
       // Reduces the points only for drawing; zooming recalculates with the real detail
       decimation: { enabled: true, algorithm: 'lttb' },
+      directLabels: { enabled: directNow, width: labelWidth, format: labelFormat, focus },
       legend: {
+        display: !directNow,
         labels: lineLegend(theme, { filter: (item, data) => !data.datasets[item.datasetIndex].thermostat }),
         // Hiding a room also hides its thermostat and windows
         onClick: (e, item, legend) => {

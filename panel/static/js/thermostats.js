@@ -29,6 +29,7 @@ function renderChangeLog(changes) {
 
 let thermostatList = [];
 async function loadThermostats() {
+  syncPreset('tm');
   const p = paramsRange('#tm-since', '#tm-until');
   if ($('#tm-sensor').value) p.set('sensor', $('#tm-sensor').value);
   $('#tm-download').href = '/api/thermostats.csv?' + p + '&lang=' + lang;
@@ -56,7 +57,6 @@ async function loadThermostats() {
     </tr>`).join('') : emptyRow(6)) + '</tbody>';
   paginateTable('#tm-table');
 }
-$('#tm-apply').addEventListener('click', loadThermostats);
 $('#tm-table').addEventListener('click', e => {
   const b = e.target.closest('[data-edit-thermo], [data-delete-thermo]');
   if (b?.dataset.editThermo) openThermoDialog(thermostatList.find(r => r.id === b.dataset.editThermo));
