@@ -206,7 +206,15 @@ function renderConsumption() {
           chart.update();
         },
       },
-      tooltip: { callbacks: { label: it => `${it.dataset.label}: ${fmtValue(it.parsed.y, 2)}` } },
+      tooltip: { callbacks: {
+        // A light column is the same month one year earlier: its title says that month, not the one of the column
+        title: its => {
+          const it = its[0];
+          if (!it?.dataset.prev) return it?.label;
+          const a = oneYearBefore(buckets[it.dataIndex][0]);
+          return daily ? fmtDayMonth(new Date(a)) + ' ' + new Date(a).getFullYear() : new Date(a).toLocaleDateString(lang, { month: 'short', year: 'numeric' });
+        },
+        label: it => `${it.dataset.label}: ${fmtValue(it.parsed.y, 2)}` } },
     },
   });
 

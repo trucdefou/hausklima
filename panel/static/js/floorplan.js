@@ -5,6 +5,9 @@
 // Lengths are in centimetres everywhere (the server keeps the same); the fields show and take metres. A room is a
 // rectangle, an L (a rectangle without one corner) or a polygon, drawn corner by corner and then measured side by side.
 
+// planEditing: the plan is being changed, in one of two modes (planMode). 'place' only puts what the space shows in its
+// rooms, so a room is never moved by mistake; 'build' draws the rooms, their walls, windows and doors.
+let planMode = null;
 let plan = null, planEditing = false, planSel = null, planDrag = null, planSaveTimer = null, planMetric = 'temperature', planView = null;
 let planDraw = null;   // a polygon room being drawn: { name, sensor, pts (plan points), hover }
 const planPointers = new Map();   // the pointers down on the drawing, for a pinch with two fingers
@@ -14,14 +17,25 @@ const PLAN_DEFAULT_LEN = { window: 100, door: 80, radiator: 80 };
 const POINT_KINDS = ['sensor', 'plant', 'plug'];
 const isPoint = it => POINT_KINDS.includes(it.kind);
 // The plan is in every space, and each one shows what it measures: the climate of the rooms, the plants or the plugs.
-// Windows and doors are in all of them. Editing shows everything, and adds what belongs to the space.
+// Windows and doors are in all of them. Editing too shows only what belongs to the space, and adds it.
 const SPACE_KINDS = { home: ['window', 'door', 'radiator', 'sensor'], plants: ['window', 'door', 'plant'], power: ['window', 'door', 'plug'] };
 const planSpace = () => Object.hasOwn(SPACE_KINDS, currentSpace()) ? currentSpace() : 'home';
+const BUILD_KINDS = ['window', 'door'];
+// What the current mode adds and moves: the walls' windows and doors, or what the space measures
+const modeKinds = () => SPACE_KINDS[planSpace()].filter(k => BUILD_KINDS.includes(k) === (planMode === 'build'));
+const planBuilding = () => planEditing && planMode === 'build';
+function setPlanMode(mode) {
+  closeWallEdit();
+  planMode = mode;
+  planEditing = !!mode;
+  planSel = null; planDraw = null; planView = null;
+  renderPlan();
+}
 const PLAN_DRAG_PX = 4;   // a press that moves less than this only selects
 
 async function loadPlan() {
   plan = await api('/api/floorplan');
-  if (!plan.rooms.length && !isViewer()) planEditing = true;
+  if (!plan.rooms.length && !isViewer()) { planMode = 'build'; planEditing = true; }
   renderPlan();
 }
 
@@ -64,6 +78,11 @@ function roomParts(r) {
 const polyArea2 = pts => pts.reduce((sum, a, i) => { const b = pts[(i + 1) % pts.length]; return sum + a[0] * b[1] - b[0] * a[1]; }, 0);
 const roomArea = r => (r.points ? polyArea2(r.points) / 2 : r.w * r.h - (r.cut ? r.cut.w * r.cut.h : 0)) / 1e4;   // m²
 const roomVolume = r => roomArea(r) * (r.height || plan.height) / 100;          // m³
+// An area outside (a balcony, a terrace, the garden) is a room linked to the outdoor sensor: its plants show there, it
+// is drawn without walls of its own, and it adds nothing to the area and volume of the house
+const isOutside = r => r.sensor === 'outdoor';
+const roomClimate = r => isOutside(r) ? state.outdoor : state.sensors.find(x => x.id === r.sensor);
+const roomSizes = r => isOutside(r) ? `${num(roomArea(r), 2)} m²` : `${num(roomArea(r), 2)} m² · ${num(roomVolume(r), 1)} m³`;
 const wallSide = wl => Math.abs(wl.dx) >= Math.abs(wl.dy) ? (wl.dx > 0 ? 'top' : 'bottom') : (wl.dy > 0 ? 'right' : 'left');
 // The name of a wall in the lists: its side for a rectangle or an L, its number for a polygon
 const wallName = (r, wl, i) => r.points ? t('plan.side_n', { n: i + 1 }) : t('plan.side_' + wallSide(wl));
@@ -284,7 +303,7 @@ function htmlWallItem(it, r, fs, open) {
   const sx = wl.a[0] + wl.dx * it.at, sy = wl.a[1] + wl.dy * it.at;
   const ex = sx + wl.dx * it.len, ey = sy + wl.dy * it.len;
   const sel = planSel?.item === it.id ? ' selected' : '';
-  const hit = planEditing ? `<line class="fp-hit" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" style="stroke-width:${fs * 1.6}"/>` : '';
+  const hit = planEditing && modeKinds().includes(it.kind) ? `<line class="fp-hit" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" style="stroke-width:${fs * 1.6}"/>` : '';
   let body = '';
   if (it.kind === 'window') {
     body = `<line class="fp-window${open ? ' open' : ''}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>
@@ -308,7 +327,7 @@ function htmlWallItem(it, r, fs, open) {
 }
 
 function htmlRoom(r, fs) {
-  const s = state.sensors.find(x => x.id === r.sensor), open = !!s?.open_window;
+  const s = roomClimate(r), open = !!s?.open_window;
   const sel = planSel?.room === r.id && !planSel.item, outline = roomOutline(r), walls = roomWalls(r);
   const [px, py, pw, ph] = roomParts(r)[0], cx = px + pw / 2, cy = py + ph / 2;
   const name = r.name || (r.sensor ? nameOf(r.sensor) : t('plan.room'));
@@ -318,7 +337,7 @@ function htmlRoom(r, fs) {
   let text;
   if (planEditing) {
     text = `<text class="fp-name" x="${cx}" y="${cy - tfs * .2}" style="font-size:${tfs}px">${esc(name)}</text>
-      <text class="fp-sub" x="${cx}" y="${cy + tfs * 1.05}" style="font-size:${tfs * .75}px">${num(roomArea(r), 2)} m² · ${num(roomVolume(r), 1)} m³</text>`;
+      <text class="fp-sub" x="${cx}" y="${cy + tfs * 1.05}" style="font-size:${tfs * .75}px">${roomSizes(r)}</text>`;
   } else {
     // Home: the climate of the room. Power: what its plugs draw now. Plants: only its name, as the plants show theirs.
     const space = planSpace(), plugs = space === 'power' ? roomPlugs(r) : [];
@@ -339,7 +358,7 @@ function htmlRoom(r, fs) {
         <text class="fp-sub" x="${cx}" y="${cy + tfs * 1.6}" style="font-size:${tfs * .65}px">${num(roomArea(r), 1)} m²</text>`;
   }
   // The measurement of each wall, just inside it: outside it would fall into the room next door
-  const dfs = fs, dims = planEditing ? walls.map(wl => {
+  const dfs = fs, dims = planBuilding() ? walls.map(wl => {
     const mx = (wl.a[0] + wl.b[0]) / 2 + wl.nx * dfs * .9, my = (wl.a[1] + wl.b[1]) / 2 + wl.ny * dfs * .9;
     // Along the wall, never upside down
     let deg = Math.atan2(wl.dy, wl.dx) * 180 / Math.PI;
@@ -350,8 +369,8 @@ function htmlRoom(r, fs) {
     const locked = (r.locked || []).includes(walls.indexOf(wl)) ? ' locked' : '';
     return `<text class="fp-dim${locked}" x="${mx}" y="${my}" dy=".35em" style="font-size:${dfs * .62}px"${rot}>${label}</text>`;
   }).join('') : '';
-  const tip = `${name} · ${num(roomArea(r), 2)} m² · ${num(roomVolume(r), 1)} m³`;
-  return `<g class="fp-room ${planEditing || planSpace() !== 'home' ? '' : rangeClass(s)}${sel ? ' selected' : ''}${open ? ' open' : ''}" data-room="${esc(r.id)}" transform="translate(${r.x} ${r.y})">
+  const tip = `${name} · ${roomSizes(r)}`;
+  return `<g class="fp-room ${planEditing || planSpace() !== 'home' || isOutside(r) ? '' : rangeClass(s)}${isOutside(r) ? ' fp-outside' : ''}${sel ? ' selected' : ''}${open ? ' open' : ''}" data-room="${esc(r.id)}" transform="translate(${r.x} ${r.y})">
     <title>${esc(tip)}</title>
     <polygon class="fp-floor" points="${pts(outline)}"/>
     <polygon class="fp-walls" points="${pts(outline)}"/>
@@ -362,7 +381,7 @@ function htmlRoom(r, fs) {
 function htmlRoomItems(r, fs) {
   const s = state.sensors.find(x => x.id === r.sensor), open = !!s?.open_window, kinds = SPACE_KINDS[planSpace()];
   const items = [...plan.items.filter(i => i.room === r.id), ...autoPoints().filter(i => i.room === r.id)]
-    .filter(it => planEditing || kinds.includes(it.kind))
+    .filter(it => kinds.includes(it.kind))
     .map(it => isPoint(it) ? htmlPoint(it, fs) : htmlWallItem(it, r, fs, open)).join('');
   return items ? `<g transform="translate(${r.x} ${r.y})">${items}</g>` : '';
 }
@@ -391,7 +410,7 @@ function autoPoints() {
 }
 // A sensor is a dot. A plant or a plug is a larger mark with its name, and, seen, its moisture or its power.
 function htmlPoint(it, fs) {
-  const sel = planSel?.item === it.id ? ' selected' : '', hit = planEditing ? `<circle class="fp-hit" cx="${it.x}" cy="${it.y}" r="${fs * .9}"/>` : '';
+  const sel = planSel?.item === it.id ? ' selected' : '', hit = planEditing && modeKinds().includes(it.kind) ? `<circle class="fp-hit" cx="${it.x}" cy="${it.y}" r="${fs * .9}"/>` : '';
   const attr = it.auto ? `data-auto-kind="${it.kind}" data-auto-id="${esc(it[it.kind])}" data-room-of="${esc(it.room)}" data-x="${it.x}" data-y="${it.y}"` : `data-item="${esc(it.id)}"`;
   if (it.kind === 'sensor') return `<g class="fp-item${sel}" ${attr}><circle class="fp-sensor" cx="${it.x}" cy="${it.y}" r="${fs * .32}"/>${hit}</g>`;
   let name, value = null, cls = '', icon;
@@ -441,30 +460,36 @@ function renderPlanSvg() {
   const svg = $('#fp-svg');
   svg.classList.toggle('editing', planEditing);   // first, as it sets the size of the drawing that planBox reads
   const box = planBox(), content = planContentBox();
-  // The texts keep the same size on screen at every zoom: fs is about 14 px, in centimetres of the plan
-  // The drawing keeps its shape inside the element, so the scale is that of the side that fills it
+  // The viewBox first: seen, not edited, the drawing takes its height from it, and the scale below reads that height
+  svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
+  // The texts keep the same size on screen at every zoom: fs is about 14 px, in centimetres of the plan. The drawing
+  // keeps its shape inside the element, so the scale is that of the side that fills it
   const scale = Math.max(box.w / (svg.clientWidth || 800), box.h / (svg.clientHeight || 450));
   const fs = (planEditing ? 13 : 15) * scale;
-  svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
   const grid = planEditing ? `<defs><pattern id="fp-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="fp-gridline"/></pattern></defs>
     <rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="url(#fp-grid)"/>` : '';
   // The room being moved goes last, so it is drawn over the others
   const order = [...plan.rooms].sort((a, b) => (a.id === planSel?.room) - (b.id === planSel?.room));
-  const selRoom = planEditing && planSel && !planSel.item ? planRoom(planSel.room) : null;
+  const selRoom = planBuilding() && planSel && !planSel.item ? planRoom(planSel.room) : null;
   svg.innerHTML = grid + order.map(r => htmlRoom(r, fs)).join('') + order.map(r => htmlRoomItems(r, fs)).join('')
     + (selRoom ? htmlHandles(selRoom, fs) : '') + (planDraw ? htmlDraw(fs) : '');
   svg.classList.toggle('drawing', !!planDraw);
-  const total = plan.rooms.reduce((sum, r) => sum + roomArea(r), 0), volume = plan.rooms.reduce((sum, r) => sum + roomVolume(r), 0);
+  const inside = plan.rooms.filter(r => !isOutside(r));
+  const total = inside.reduce((sum, r) => sum + roomArea(r), 0), volume = inside.reduce((sum, r) => sum + roomVolume(r), 0);
   $('#fp-totals').textContent = plan.rooms.length ? `${num(total, 1)} m² · ${num(volume, 0)} m³` : '';
   $('#fp-empty').hidden = plan.rooms.length > 0 || planEditing;
 }
 
 function renderPlan() {
   if (!plan) return;
-  $('#fp-edit').hidden = isViewer();
-  $('#fp-edit').classList.toggle('active', planEditing);
-  $('#fp-edit').setAttribute('aria-pressed', planEditing);
-  $('#fp-edit span').textContent = t(planEditing ? 'plan.done' : 'plan.edit');
+  // Two buttons, one per mode; in a mode, only its button is left, as "Done"
+  for (const [id, mode, label] of [['#fp-place', 'place', 'plan.place_' + planSpace()], ['#fp-edit', 'build', 'plan.edit_plan']]) {
+    const b = $(id), on = planMode === mode;
+    b.hidden = isViewer() || (planEditing && !on) || (mode === 'place' && !plan.rooms.length);
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+    b.querySelector('span').textContent = t(on ? 'plan.done' : label);
+  }
   $('#fp-metric').hidden = planEditing || planSpace() !== 'home';
   $('#fp-zoom').hidden = !plan.rooms.length && !planEditing;
   $('#fp-side').hidden = !planEditing;
@@ -474,7 +499,8 @@ function renderPlan() {
 
 // ---------- side panel: what is selected, or a new room ----------
 
-const sensorOptions = selected => `<option value="">${esc(t('plan.no_sensor'))}</option>` + state.sensors.map(s =>
+const sensorOptions = selected => `<option value="">${esc(t('plan.no_sensor'))}</option>`
+  + `<option value="outdoor" ${selected === 'outdoor' ? 'selected' : ''}>${esc(t('plan.outside'))}</option>` + state.sensors.map(s =>
   `<option value="${esc(s.id)}" ${s.id === selected ? 'selected' : ''}>${esc(nameOf(s.id))}</option>`).join('');
 const linkOptions = (list, selected, none) => `<option value="">${esc(t(none))}</option>` + list.map(x =>
   `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
@@ -523,7 +549,7 @@ function htmlRoomFields(r) {
       <select class="form-select form-select-sm" id="fp-f-corner" data-field="corner">${cornerOptions(cut?.corner || 'ne')}</select></div>
     <div class="col-12" ${show('l')}><div class="row g-2">${field('cw', t('plan.cut_width'), cut ? fmtM(cut.w) : '')}${field('ch', t('plan.cut_length'), cut ? fmtM(cut.h) : '')}</div></div>
     ${shape === 'poly' ? htmlSides(r) : ''}
-    ${r ? field('height', t('plan.own_height'), r.height ? fmtM(r.height) : '', `placeholder="${esc(fmtM(plan.height))}"`) : ''}
+    ${r && !isOutside(r) ? field('height', t('plan.own_height'), r.height ? fmtM(r.height) : '', `placeholder="${esc(fmtM(plan.height))}"`) : ''}
   </div>`;
 }
 
@@ -561,12 +587,22 @@ function renderPlanSide() {
       </div>`}
       <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-fp-back><i class="cil-arrow-left"></i> ${esc(room.name || t('plan.room'))}</button>
       <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-hold data-fp-delete><i class="cil-trash"></i> ${esc(t('plan.delete'))}</button></div>`;
+  } else if (r && planMode === 'place') {
+    html = `<h3 class="h6 mb-1">${esc(r.name || t('plan.room'))}</h3>
+      <p class="small text-body-secondary mb-3">${num(roomArea(r), 2)} m²</p>
+      <div class="small fw-semibold mb-2">${esc(t('plan.add_to_room'))}</div>
+      <div class="d-flex flex-wrap gap-2 mb-3">${modeKinds().map(k =>
+        `<button type="button" class="btn btn-sm btn-outline-primary" data-fp-add="${k}"><i class="cil-plus"></i> ${esc(t('plan.kind_' + k))}</button>`).join('')}</div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-fp-back><i class="cil-x"></i> ${esc(t('plan.deselect'))}</button>`;
+  } else if (planMode === 'place') {
+    html = `<h3 class="h6 mb-2">${esc(t('plan.place_' + planSpace()))}</h3>
+      <p class="form-text mb-0">${esc(t('plan.place_help'))}</p>`;
   } else if (r) {
     html = `<h3 class="h6 mb-1">${esc(r.name || t('plan.room'))}</h3>
-      <p class="small text-body-secondary mb-3">${num(roomArea(r), 2)} m² · ${num(roomVolume(r), 1)} m³</p>
+      <p class="small text-body-secondary mb-3">${roomSizes(r)}</p>
       ${htmlRoomFields(r)}
       <div class="small fw-semibold mt-3 mb-2">${esc(t('plan.add_to_room'))}</div>
-      <div class="d-flex flex-wrap gap-2 mb-3">${SPACE_KINDS[planSpace()].map(k =>
+      <div class="d-flex flex-wrap gap-2 mb-3">${modeKinds().map(k =>
         `<button type="button" class="btn btn-sm btn-outline-primary" data-fp-add="${k}"><i class="cil-plus"></i> ${esc(t('plan.kind_' + k))}</button>`).join('')}</div>
       <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-fp-back><i class="cil-x"></i> ${esc(t('plan.deselect'))}</button>
       <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-hold data-fp-delete><i class="cil-trash"></i> ${esc(t('plan.delete'))}</button></div>`;
@@ -858,7 +894,14 @@ function planPointerDown(e) {
     planDrag = { kind: 'corner', room: planSel.room, i: Number(corner.dataset.corner), x0: e.clientX, y0: e.clientY, moved: false, box: planBox() };
     return;
   }
-  const handle = e.target.closest('[data-handle]'), itemEl = e.target.closest('[data-item]'), autoEl = e.target.closest('[data-auto-kind]'), roomEl = e.target.closest('[data-room]');
+  const handle = e.target.closest('[data-handle]'), roomEl = e.target.closest('[data-room]');
+  let itemEl = e.target.closest('[data-item]'), autoEl = e.target.closest('[data-auto-kind]');
+  if (itemEl && !modeKinds().includes(planItem(itemEl.dataset.item)?.kind)) itemEl = null;
+  if (autoEl && planMode !== 'place') autoEl = null;
+  if (!itemEl && !autoEl && planMode === 'place') {   // placing, a room is only chosen, and a drag on it moves the view
+    planDrag = { kind: 'pan', view0: planBox(), x0: e.clientX, y0: e.clientY, moved: false, select: roomEl?.dataset.room };
+    return;
+  }
   const p = svgPoint(e);
   if (handle) planDrag = { kind: 'resize', side: handle.dataset.handle, room: planSel.room };
   else if (itemEl) { const it = planItem(itemEl.dataset.item); planSel = { room: it.room, item: it.id }; planDrag = { kind: 'item', item: it.id }; }
@@ -924,7 +967,7 @@ function planPointerUp(e) {
   if (d.kind === 'pan') {
     if (d.moved || !planEditing) return;
     if (planDraw) return drawClick(e);
-    planSel = null;
+    planSel = d.select ? { room: d.select } : null;
     renderPlanSvg();
     renderPlanSide();
     return;
@@ -1032,6 +1075,7 @@ function planKey(e) {
     if (isPoint(it)) { it.x = clamp(it.x + dx, 0, room.w); it.y = clamp(it.y + dy, 0, room.h); }
     else { const wl = roomWalls(room)[it.wall]; it.at = clamp(it.at + dx * wl.dx + dy * wl.dy, 0, wl.len - it.len); }
   } else {
+    if (!planBuilding()) return;
     const r = planRoom(planSel.room);
     r.x = clamp(r.x + dx, 0, 10000 - r.w); r.y = clamp(r.y + dy, 0, 10000 - r.h);
   }
@@ -1051,8 +1095,16 @@ $('#fp-zoom').addEventListener('click', e => {
   else zoomPlan(b.dataset.fpZoom === 'in' ? 1 / 1.4 : 1.4);
 });
 document.addEventListener('keydown', planKey);
-$('#fp-edit').addEventListener('click', () => { closeWallEdit(); planEditing = !planEditing; planSel = null; planDraw = null; planView = null; renderPlan(); });
-addEventListener('resize', () => { if (planEditing && currentTab() === 'plan' && !planDrag) renderPlanSvg(); });
+$('#fp-edit').addEventListener('click', () => setPlanMode(planMode === 'build' ? null : 'build'));
+$('#fp-place').addEventListener('click', () => setPlanMode(planMode === 'place' ? null : 'place'));
+// When the drawing changes size (the page is shown, the window or the sidebar changes) its texts are sized again
+let planSize = '';
+new ResizeObserver(([entry]) => {
+  const { width, height } = entry.contentRect, size = `${Math.round(width)}x${Math.round(height)}`;
+  if (!width || size === planSize) return;
+  planSize = size;
+  if (plan && !planDrag) renderPlanSvg();
+}).observe($('#fp-svg'));
 $('#fp-metric').addEventListener('click', e => {
   const b = e.target.closest('[data-fp-metric]');
   if (!b) return;

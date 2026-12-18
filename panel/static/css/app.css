@@ -390,6 +390,9 @@ html[data-app-theme]:not([data-app-theme=original]) .sidebar-dark {
 .fp-room.fp-warn .fp-floor { fill: color-mix(in srgb, var(--cui-warning) 18%, var(--cui-body-bg)); }
 .fp-room.fp-bad .fp-floor { fill: color-mix(in srgb, var(--cui-danger) 16%, var(--cui-body-bg)); }
 .fp-walls { fill: none; stroke: var(--cui-body-color); stroke-width: 8; stroke-linejoin: miter; }
+/* An area outside: a dashed edge, not a wall, on a faint green floor */
+.fp-outside .fp-walls { stroke-width: 3; stroke-dasharray: 14 10; opacity: .6; }
+.fp-outside .fp-floor { fill: color-mix(in srgb, var(--cui-success) 7%, var(--cui-body-bg)); }
 .editing .fp-room { cursor: move; }
 .fp-room.selected .fp-walls { stroke: var(--cui-primary); }
 .fp-name { fill: var(--cui-body-color); font-weight: 600; text-anchor: middle; }

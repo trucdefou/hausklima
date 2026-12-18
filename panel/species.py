@@ -136,4 +136,17 @@ BUILTIN_SPECIES = [
               "de": "Regelmäßig und reichlich gießen, ohne die Blätter zu benetzen. Volle Sonne. Während der "
                     "Fruchtbildung oft düngen."},
              (25, 60), (10000, 80000), (500, 2500), (12, 32), (16, 30), (50, 75)),
+    # Outdoors all year: a rose bears the winter frost, so its air range starts well below zero
+    _species("rosa", "Rosa",
+             {"es": "Rosal", "en": "Rose", "de": "Rose"},
+             {"es": "Pleno sol, al menos 6 horas al día. Regar a fondo cuando se seque la superficie, sin mojar las "
+                    "hojas. Abonar de primavera a finales del verano. En invierno descansa: aguanta las heladas, "
+                    "pero en maceta hay que proteger las raíces del frío.",
+              "en": "Full sun, at least 6 hours a day. Water deeply when the surface dries, without wetting the "
+                    "leaves. Feed from spring to late summer. It rests in winter: it bears frost, but in a pot the "
+                    "roots need shelter from the cold.",
+              "de": "Volle Sonne, mindestens 6 Stunden am Tag. Gründlich gießen, wenn die Oberfläche trocken ist, "
+                    "ohne die Blätter zu benetzen. Vom Frühjahr bis Spätsommer düngen. Im Winter ruht sie: Sie "
+                    "verträgt Frost, im Topf brauchen die Wurzeln aber Schutz vor Kälte."},
+             (15, 60), (4000, 80000), (350, 2000), (5, 32), (-15, 30), (30, 80)),
 ]
