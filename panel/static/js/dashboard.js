@@ -55,7 +55,7 @@ function scheduleLive() {
 
 function footerAndHeader() {
   const a = state.outdoor || {};
-  $('#time-outdoor').innerHTML = a.temperature != null ? `<i class="cil-location-pin me-1"></i>${esc(placeName().split(',')[0])} ${count('header-outdoor-t', a.temperature)} °C` : '';
+  $('#time-outdoor').innerHTML = a.temperature != null ? `<i class="cil-location-pin me-1"></i>${esc(placeName().split(',')[0])}&nbsp;${count('header-outdoor-t', a.temperature)}&nbsp;°C` : '';
   $('#footer-interval').textContent = state.interval_minutes ? t('footer.saving', { n: state.interval_minutes }) : '';
   renderNotifications();
 }
@@ -126,7 +126,7 @@ function renderCards() {
     const v = s.open_window, manual = s.manual;
     html += `<div class="col"><div class="card h-100 card-room ${v ? 'open' : ''}" style="border-top-color:${colorDe[s.id]}">
       <div class="card-body d-flex flex-column">
-        <div class="d-flex align-items-center flex-wrap gap-2 fw-semibold">${point(s.id)}<span class="text-truncate">${esc(nameOf(s.id))}</span>
+        <div class="d-flex align-items-center gap-2 fw-semibold">${point(s.id)}<span class="text-truncate" style="min-width:0" title="${esc(nameOf(s.id))}">${esc(nameOf(s.id))}</span>
           ${manual ? `<span class="badge text-bg-secondary fw-normal">${t('manual')}</span>` : ''}
           ${s.connection === 'offline' ? noSignalBadge() : ''}
           ${htmlWindowIndicator(s)}</div>

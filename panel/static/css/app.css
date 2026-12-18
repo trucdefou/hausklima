@@ -345,3 +345,5 @@ html[data-app-theme]:not([data-app-theme=original]) .sidebar-dark {
 .sidebar-nav:is(.nav-gliding, .nav-settled) .nav-link { transition: none; }
 .sidebar-nav .nav-mark { position: absolute; pointer-events: none; list-style: none;
   background: var(--cui-sidebar-nav-link-active-bg); border-radius: var(--cui-sidebar-nav-link-border-radius); }
+/* The window indicator reaches into the card's padding, so a long room name keeps its room on wide cards */
+.card-room .win-ind { margin: -.375rem -.5rem -.375rem 0; }
