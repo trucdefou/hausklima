@@ -5,8 +5,9 @@
 // Lengths are in centimetres everywhere (the server keeps the same); the fields show and take metres. A room is a
 // rectangle, an L (a rectangle without one corner) or a polygon, drawn corner by corner and then measured side by side.
 
-// planEditing: the plan is being changed, in one of two modes (planMode). 'place' only puts what the space shows in its
-// rooms, so a room is never moved by mistake; 'build' draws the rooms, their walls, windows and doors.
+// planEditing: the plan is being changed, in one of three modes (planMode). 'place' only puts what the space shows in
+// its rooms, so a room is never moved by mistake; 'north' only takes the bearing of a wall; 'build' draws the rooms,
+// their walls, windows and doors.
 let planMode = null;
 let plan = null, planEditing = false, planSel = null, planDrag = null, planSaveTimer = null, planMetric = 'temperature', planView = null;
 let planDraw = null;   // a polygon room being drawn: { name, sensor, pts (plan points), hover }
@@ -22,7 +23,7 @@ const SPACE_KINDS = { home: ['window', 'door', 'radiator', 'sensor'], plants: ['
 const planSpace = () => Object.hasOwn(SPACE_KINDS, currentSpace()) ? currentSpace() : 'home';
 const BUILD_KINDS = ['window', 'door'];
 // What the current mode adds and moves: the walls' windows and doors, or what the space measures
-const modeKinds = () => SPACE_KINDS[planSpace()].filter(k => BUILD_KINDS.includes(k) === (planMode === 'build'));
+const modeKinds = () => planMode === 'north' ? [] : SPACE_KINDS[planSpace()].filter(k => BUILD_KINDS.includes(k) === (planMode === 'build'));
 const planBuilding = () => planEditing && planMode === 'build';
 function setPlanMode(mode) {
   closeWallEdit();
@@ -40,6 +41,14 @@ async function loadPlan() {
 }
 
 // ---------- geometry ----------
+
+// North: plan.north is the compass bearing of "up" on the drawing (null: not known). An angle on the drawing is
+// measured clockwise from up, so the bearing of a direction is north plus its angle
+const screenAngle = (dx, dy) => (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+const bearingOf = (dx, dy) => plan.north == null ? null : Math.round(plan.north + screenAngle(dx, dy)) % 360;
+// The way a wall faces: its normal out of the room
+const wallFacing = wl => bearingOf(-wl.nx, -wl.ny);
+const compassPoint = deg => t('plan.dirs').split(',')[Math.round(deg / 45) % 8];
 
 // Corners clockwise from the top left one, as floorplan.py numbers the walls
 function roomOutline(r) {
@@ -471,21 +480,35 @@ function renderPlanSvg() {
   // The room being moved goes last, so it is drawn over the others
   const order = [...plan.rooms].sort((a, b) => (a.id === planSel?.room) - (b.id === planSel?.room));
   const selRoom = planBuilding() && planSel && !planSel.item ? planRoom(planSel.room) : null;
-  svg.innerHTML = grid + order.map(r => htmlRoom(r, fs)).join('') + order.map(r => htmlRoomItems(r, fs)).join('')
+  svg.innerHTML = grid + order.map(r => htmlRoom(r, fs)).join('') + htmlLightMap(fs) + order.map(r => htmlRoomItems(r, fs)).join('')
     + (selRoom ? htmlHandles(selRoom, fs) : '') + (planDraw ? htmlDraw(fs) : '');
   svg.classList.toggle('drawing', !!planDraw);
   const inside = plan.rooms.filter(r => !isOutside(r));
   const total = inside.reduce((sum, r) => sum + roomArea(r), 0), volume = inside.reduce((sum, r) => sum + roomVolume(r), 0);
   $('#fp-totals').textContent = plan.rooms.length ? `${num(total, 1)} m² · ${num(volume, 0)} m³` : '';
   $('#fp-empty').hidden = plan.rooms.length > 0 || planEditing;
+  // The controls of the map of best places follow every drawing: they belong to the plants space only, and the note
+  // tells the score of the chosen plant, which the drawing has just computed
+  renderLightControls();
+  const north = $('#fp-north');
+  north.hidden = plan.north == null || !plan.rooms.length;
+  if (!north.hidden) {
+    // Compass north on the drawing is at minus north degrees from up; the letter sits on the ring, past the tip of the needle
+    const a = -plan.north * Math.PI / 180;
+    $('#fp-north-needle').setAttribute('transform', `rotate(${-plan.north})`);
+    const label = $('#fp-north-label');
+    label.textContent = compassPoint(0);
+    label.setAttribute('x', (Math.sin(a) * 15).toFixed(1));
+    label.setAttribute('y', (-Math.cos(a) * 15).toFixed(1));
+  }
 }
 
 function renderPlan() {
   if (!plan) return;
   // Two buttons, one per mode; in a mode, only its button is left, as "Done"
-  for (const [id, mode, label] of [['#fp-place', 'place', 'plan.place_' + planSpace()], ['#fp-edit', 'build', 'plan.edit_plan']]) {
+  for (const [id, mode, label] of [['#fp-place', 'place', 'plan.place_' + planSpace()], ['#fp-orient', 'north', 'plan.orient'], ['#fp-edit', 'build', 'plan.edit_plan']]) {
     const b = $(id), on = planMode === mode;
-    b.hidden = isViewer() || (planEditing && !on) || (mode === 'place' && !plan.rooms.length);
+    b.hidden = isViewer() || (planEditing && !on) || (mode !== 'build' && !plan.rooms.length);
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on);
     b.querySelector('span').textContent = t(on ? 'plan.done' : label);
@@ -570,6 +593,7 @@ function renderPlanSide() {
     const room = planRoom(it.room), walls = roomWalls(room);
     const wallOptions = walls.map((wl, i) => `<option value="${i}" ${i === it.wall ? 'selected' : ''}>${esc(wallName(room, wl, i))} · ${fmtM(wl.len)} m</option>`).join('');
     const from = isPoint(it) ? '' : room.points ? t('plan.from_start') : t('plan.from_' + wallSide(walls[it.wall]));
+    const facing = isPoint(it) ? null : wallFacing(walls[it.wall]);
     html = `<h3 class="h6 mb-3">${esc(t('plan.kind_' + it.kind))} <span class="text-body-secondary fw-normal">· ${esc(room.name || t('plan.room'))}</span></h3>
       ${it.kind === 'sensor' ? `<label class="form-label small mb-1" for="fp-f-isensor">${esc(t('plan.sensor'))}</label>
         <select class="form-select form-select-sm mb-3" id="fp-f-isensor" data-field="isensor">${sensorOptions(it.sensor || room.sensor)}</select>`
@@ -585,8 +609,14 @@ function renderPlanSide() {
           <div class="form-check"><input class="form-check-input" type="checkbox" id="fp-f-flip" data-field="flip" ${it.flip ? 'checked' : ''}><label class="form-check-label small" for="fp-f-flip">${esc(t('plan.flip'))}</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" id="fp-f-outward" data-field="outward" ${it.inward ? '' : 'checked'}><label class="form-check-label small" for="fp-f-outward">${esc(t('plan.outward'))}</label></div></div>` : ''}
       </div>`}
+      ${facing != null ? `<p class="small text-body-secondary mb-3"><i class="cil-compass me-1"></i>${esc(t('plan.faces', { d: compassPoint(facing), b: facing }))}</p>` : ''}
       <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-fp-back><i class="cil-arrow-left"></i> ${esc(room.name || t('plan.room'))}</button>
       <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-hold data-fp-delete><i class="cil-trash"></i> ${esc(t('plan.delete'))}</button></div>`;
+  } else if (planMode === 'north') {
+    html = `<h3 class="h6 mb-2">${esc(t('plan.orient'))}</h3>
+      <ol class="small ps-3 mb-3">${t('plan.orient_steps').split('|').map(x => `<li class="mb-1">${esc(x)}</li>`).join('')}</ol>
+      <p class="small mb-2"><i class="cil-compass me-1"></i>${esc(plan.north == null ? t('plan.north_none') : t('plan.north_known', { b: plan.north }))}</p>
+      ${plan.north == null ? '' : `<button type="button" class="btn btn-sm btn-outline-danger" data-hold data-fp-north-clear><i class="cil-x"></i> ${esc(t('plan.north_clear'))}</button>`}`;
   } else if (r && planMode === 'place') {
     html = `<h3 class="h6 mb-1">${esc(r.name || t('plan.room'))}</h3>
       <p class="small text-body-secondary mb-3">${num(roomArea(r), 2)} m²</p>
@@ -870,7 +900,12 @@ function moveItem(it, p) {
   it.at = clamp(snap(best.t - it.len / 2), 0, best.len - it.len);
 }
 
+// What the last press touched, and whether it became a drag: with the pointer captured, the click that follows lands on
+// the drawing itself
+let planPressTarget = null, planPressMoved = false;
 function planPointerDown(e) {
+  planPressTarget = e.target;
+  planPressMoved = false;
   if (planWallEdit) closeWallEdit();
   // Seen, not edited, a mouse pans the plan; a finger scrolls the page, and the buttons zoom
   if (e.button > 0 || (!planEditing && e.pointerType === 'touch')) return;
@@ -898,7 +933,7 @@ function planPointerDown(e) {
   let itemEl = e.target.closest('[data-item]'), autoEl = e.target.closest('[data-auto-kind]');
   if (itemEl && !modeKinds().includes(planItem(itemEl.dataset.item)?.kind)) itemEl = null;
   if (autoEl && planMode !== 'place') autoEl = null;
-  if (!itemEl && !autoEl && planMode === 'place') {   // placing, a room is only chosen, and a drag on it moves the view
+  if (!itemEl && !autoEl && planMode !== 'build') {   // placing, a room is only chosen, and a drag on it moves the view
     planDrag = { kind: 'pan', view0: planBox(), x0: e.clientX, y0: e.clientY, moved: false, select: roomEl?.dataset.room };
     return;
   }
@@ -959,6 +994,7 @@ function planPointerUp(e) {
   planPointers.delete(e.pointerId);
   const d = planDrag;
   if (!d) return;
+  planPressMoved = !!d.moved;
   if (d.kind === 'pinch') {   // lifting one finger ends the pinch; the other one does nothing more
     if (!planPointers.size) planDrag = null;
     return;
@@ -967,6 +1003,15 @@ function planPointerUp(e) {
   if (d.kind === 'pan') {
     if (d.moved || !planEditing) return;
     if (planDraw) return drawClick(e);
+    if (planMode === 'north') {   // the wall nearest to the click, of any room
+      const hit = anyWallAt(e);
+      planSel = hit ? { room: hit.room } : null;
+      renderPlanSvg();
+      renderPlanSide();
+      if (hit) openWallEdit(planRoom(hit.room), hit.i);
+      else closeWallEdit();
+      return;
+    }
     planSel = d.select ? { room: d.select } : null;
     renderPlanSvg();
     renderPlanSide();
@@ -993,8 +1038,24 @@ function planWheel(e) {
 
 let planWallEdit = null;   // { room, i }: the wall whose length is being typed
 // The wall of the selected room under a click, if one is close enough
-function wallAt(e) {
-  const r = planSel && planRoom(planSel.room);
+// The wall of any room nearest to the pointer, if it is close enough: { room, i }
+function anyWallAt(e) {
+  let best = null;
+  for (const r of plan.rooms) {
+    const i = wallAt(e, r);
+    if (i == null) continue;
+    const d = wallDistance(e, r, i);
+    if (!best || d < best.d) best = { room: r.id, i, d };
+  }
+  return best;
+}
+function wallDistance(e, r, i) {
+  const p = svgPoint(e), wl = roomWalls(r)[i], lx = p.x - r.x, ly = p.y - r.y;
+  const at = clamp((lx - wl.a[0]) * wl.dx + (ly - wl.a[1]) * wl.dy, 0, wl.len);
+  return Math.hypot(wl.a[0] + wl.dx * at - lx, wl.a[1] + wl.dy * at - ly);
+}
+function wallAt(e, room) {
+  const r = room || (planSel && planRoom(planSel.room));
   if (!r) return null;
   const p = svgPoint(e), box = planBox(), tol = 14 * box.w / ($('#fp-svg').clientWidth || 800);
   let best = null;
@@ -1010,6 +1071,13 @@ function openWallEdit(r, i) {
   const wl = roomWalls(r)[i], form = $('#fp-wall-edit');
   $('#fp-wall-name').textContent = `${wallName(r, wl, i)}${r.name ? ' · ' + r.name : ''}`;
   $('#fp-wall-len').value = fmtM(wl.len);
+  const north = planMode === 'north';
+  $('#fp-wall-len-row').hidden = north;
+  $('#fp-wall-bearing-row').hidden = !north;
+  const facing = wallFacing(wl);
+  $('#fp-wall-bearing').value = facing ?? '';
+  $('#fp-wall-bearing').dataset.was = facing ?? '';
+  $('#fp-wall-compass').hidden = !compassAvailable();
   renderWallLock();
   form.hidden = false;
   // Next to the middle of the wall, inside the drawing
@@ -1018,8 +1086,9 @@ function openWallEdit(r, i) {
   const q = pt.matrixTransform(svg.getScreenCTM()), host = form.offsetParent.getBoundingClientRect();
   form.style.left = clamp(q.x - host.left - form.offsetWidth / 2, 8, host.width - form.offsetWidth - 8) + 'px';
   form.style.top = clamp(q.y - host.top + 14, 8, host.height - form.offsetHeight - 8) + 'px';
-  $('#fp-wall-len').focus();
-  $('#fp-wall-len').select();
+  const focus = north ? $('#fp-wall-bearing') : $('#fp-wall-len');
+  focus.focus();
+  focus.select();
 }
 function renderWallLock() {
   const r = planRoom(planWallEdit.room), b = $('#fp-wall-lock');
@@ -1040,12 +1109,53 @@ $('#fp-wall-edit').addEventListener('submit', e => {
   e.preventDefault();
   const r = planWallEdit && planRoom(planWallEdit.room), n = parseM($('#fp-wall-len').value);
   if (!r) return closeWallEdit();
-  if (!n) return toast(t('plan.err_size'));
-  if (!setWallLength(r, planWallEdit.i, n)) return;
+  if (planMode !== 'north' && !n) return toast(t('plan.err_size'));
+  // The bearing out of this wall, read on a compass, sets where north is for the whole plan
+  const typed = $('#fp-wall-bearing').value.trim();
+  if (typed !== $('#fp-wall-bearing').dataset.was) {
+    const b = Number(typed.replace(',', '.'));
+    if (typed && !(b >= 0 && b <= 360)) return toast(t('plan.err_bearing'));
+    const wl = roomWalls(r)[planWallEdit.i];
+    plan.north = typed ? Math.round(((b - screenAngle(-wl.nx, -wl.ny)) % 360 + 360) % 360) : null;
+  }
+  if (planMode !== 'north' && Math.abs(n - roomWalls(r)[planWallEdit.i].len) >= .5 && !setWallLength(r, planWallEdit.i, n)) return;
   closeWallEdit();
   planChanged();
   renderPlanSvg();
   renderPlanSide();
+});
+// The compass of a phone: the bearing the top of the phone points to, held flat. iOS gives it as webkitCompassHeading
+// (after asking), Android as the alpha of deviceorientationabsolute, counted the other way round.
+// On every phone the button shows; if the compass can't be read, it says why
+const compassAvailable = () => matchMedia('(pointer: coarse)').matches;
+async function readCompass() {
+  // Browsers give the compass only to pages opened over https
+  if (!window.isSecureContext) throw new Error(t('plan.err_compass_https'));
+  if (!('DeviceOrientationEvent' in window)) throw new Error(t('plan.err_compass'));
+  if (typeof DeviceOrientationEvent.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') {
+    throw new Error(t('plan.err_compass'));
+  }
+  return new Promise((resolve, reject) => {
+    let last = null;
+    const take = e => {
+      const heading = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? (360 - e.alpha) % 360 : null);
+      if (heading != null) last = heading;
+    };
+    const type = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    addEventListener(type, take);
+    // A second of readings, so the needle settles; the last one counts
+    setTimeout(() => {
+      removeEventListener(type, take);
+      last == null ? reject(new Error(t('plan.err_compass'))) : resolve(Math.round(last) % 360);
+    }, 1200);
+  });
+}
+$('#fp-wall-compass').addEventListener('click', async () => {
+  const b = $('#fp-wall-compass');
+  b.disabled = true;
+  try { $('#fp-wall-bearing').value = await readCompass(); }
+  catch (err) { toast(err.message); }
+  finally { b.disabled = false; }
 });
 $('#fp-wall-lock').addEventListener('click', () => {
   toggleLock(planRoom(planWallEdit.room), planWallEdit.i);
@@ -1097,6 +1207,7 @@ $('#fp-zoom').addEventListener('click', e => {
 document.addEventListener('keydown', planKey);
 $('#fp-edit').addEventListener('click', () => setPlanMode(planMode === 'build' ? null : 'build'));
 $('#fp-place').addEventListener('click', () => setPlanMode(planMode === 'place' ? null : 'place'));
+$('#fp-orient').addEventListener('click', () => setPlanMode(planMode === 'north' ? null : 'north'));
 // When the drawing changes size (the page is shown, the window or the sidebar changes) its texts are sized again
 let planSize = '';
 new ResizeObserver(([entry]) => {
@@ -1148,5 +1259,6 @@ $('#fp-side').addEventListener('click', e => {
     return;
   }
   if (e.target.closest('[data-fp-delete]')) return deleteSelected();
+  if (e.target.closest('[data-fp-north-clear]')) { plan.north = null; closeWallEdit(); planChanged(); renderPlanSvg(); renderPlanSide(); return; }
   if (e.target.closest('[data-fp-back]')) { planSel = planSel?.item ? { room: planSel.room } : null; renderPlanSvg(); renderPlanSide(); }
 });

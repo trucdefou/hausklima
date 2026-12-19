@@ -194,6 +194,7 @@ const meterForm = editForm('md', {
   read: () => ({ name: $('#md-name').value, sensor: $('#md-sensor').value, unit: $('#md-unit').value }),
   fill: m => { for (const field of ['name', 'sensor', 'unit']) $('#md-' + field).value = m?.[field] || ''; },
 });
+foldedForm('md', meterForm);
 $('#md-filter').addEventListener('change', renderMeterHistory);
 
 const cardsMeter = ['#md-cards', '#ag-cards'].map(sel => $(sel));

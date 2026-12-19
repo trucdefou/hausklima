@@ -80,7 +80,7 @@ async function api(url, { silent, ...opts } = {}) {
 // ======================================================================
 //  Table pagination
 // ======================================================================
-const ROWS_PER_PAGE = 25;
+const ROWS_PER_PAGE = 5;
 const currentPage = {};   // table id -> page (from 0); kept when the data is refreshed
 
 function pageOf(id, total) {

@@ -110,3 +110,21 @@ def test_what_names_a_sensor_as_its_room_follows_it(admin):
     cfg = read_config()
     assert cfg["plug_rooms"] == {"PLUG1": new, "PLUG2": "ZB2"}
     assert cfg["floorplan"]["rooms"][0]["sensor"] == new and cfg["floorplan"]["items"][0]["sensor"] == new
+
+
+def test_usual_climate_of_each_room(admin):
+    # A median: one shower does not make the bathroom humid
+    from database import connection
+    from datetime import datetime, timedelta
+    now = datetime.now()
+    rows = [((now - timedelta(hours=h)).isoformat(timespec="seconds"), "BATH", 21, 60 + (30 if h == 1 else 0)) for h in range(1, 6)]
+    rows.append(((now - timedelta(days=30)).isoformat(timespec="seconds"), "BATH", 5, 10))   # too old to count
+    with connection() as conn:
+        conn.executemany("INSERT INTO readings (timestamp, sensor, temperature, humidity) VALUES (?, ?, ?, ?)", rows)
+    assert admin.get("/api/floorplan/climate").json["BATH"] == {"temperature": 21, "humidity": 60}
+    # For a season, outdoors comes from the weather history of its months
+    with connection() as conn:
+        conn.executemany("INSERT OR REPLACE INTO daily_weather (date, mean_temp) VALUES (?, ?)",
+                         [("2025-06-10", 18), ("2025-07-10", 22), ("2025-12-10", 2)])
+    assert admin.get("/api/floorplan/climate?season=summer").json["outdoor"] == {"temperature": 20, "humidity": None,
+                                                                                 "season": True}

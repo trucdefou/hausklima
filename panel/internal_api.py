@@ -17,7 +17,7 @@ KEY = os.environ.get("MCP_INTERNAL_KEY", "")
 HEADER = "X-Internal-Key"
 READ_PATHS = {"/api/state", "/api/temperatures", "/api/windows", "/api/thermostats", "/api/outages", "/api/plant_readings",
               "/api/power_readings", "/api/tariffs", "/api/metrics", "/api/home", "/api/energy", "/api/daily_weather",
-              "/api/meters", "/api/meter_readings", "/api/periods"}
+              "/api/meters", "/api/meter_readings", "/api/periods", "/api/floorplan/summary"}
 
 SQL_SECONDS = 5
 SQL_MAX_ROWS = 1000

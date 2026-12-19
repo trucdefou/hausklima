@@ -200,21 +200,4 @@ const waterForm = editForm('ag', {
     $('#ag-kind').value = m?.kind || 'hot_water';
   },
 });
-// The form of a water meter stays folded away until "New meter" or the pencil of a meter opens it; saving or
-// cancelling folds it again, as the form of a species does
-function showWaterForm(open) {
-  const panel = $('#ag-panel'), shown = !panel.hidden && panel.dataset.closing !== '1';
-  $('#ag-new').setAttribute('aria-expanded', open);
-  if (open !== shown) roller(panel, open);
-  if (open) {
-    panel.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    $('#ag-name').focus({ preventScroll: true });
-  }
-}
-{
-  const open = waterForm.open;
-  waterForm.open = item => { open(item); if (item) showWaterForm(true); };
-  waterForm.clear = () => { open(); showWaterForm(false); };
-}
-$('#ag-new').addEventListener('click', () => { waterForm.clear(); $('#ag-cancel').hidden = false; showWaterForm(true); });
-$('#ag-cancel').addEventListener('click', () => showWaterForm(false));
+foldedForm('ag', waterForm);

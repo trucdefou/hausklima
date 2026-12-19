@@ -14,7 +14,8 @@ import server
 
 KEY = {"X-Internal-Key": "internal-test-key"}
 TOOLS = {"get_current_state", "get_climate_history", "get_windows", "get_thermostats", "get_outages", "get_plants",
-         "get_plant_history", "get_electricity", "get_heating_and_water", "get_house_metrics", "describe_schema", "run_sql"}
+         "get_plant_history", "get_electricity", "get_heating_and_water", "get_house_metrics", "get_floor_plan", "describe_schema",
+         "run_sql"}
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +72,39 @@ def test_every_tool_answers(mcp, token):
         error, text = use(mcp, token, name)
         assert not error, (name, text)
         assert '"lat"' not in text
+
+
+def test_floor_plan(mcp, token, admin):
+    # Two rooms side by side with a door on their shared wall, and a balcony that counts in no total
+    with connection() as conn:
+        conn.execute("INSERT OR REPLACE INTO plants (id, name, location) VALUES ('p_rose', 'Rose', 'outdoor')")
+    plan = {"height": 250, "rooms": [
+        {"id": "a", "name": "Office", "sensor": "", "x": 0, "y": 0, "w": 300, "h": 400},
+        {"id": "b", "name": "Kitchen", "sensor": "", "x": 300, "y": 0, "w": 200, "h": 300},
+        {"id": "c", "name": "Balcony", "sensor": "outdoor", "x": 500, "y": 0, "w": 200, "h": 100}],
+        "items": [{"id": "d", "kind": "door", "room": "a", "wall": 1, "at": 50, "len": 90},
+                  {"id": "e", "kind": "door", "room": "b", "wall": 3, "at": 100, "len": 80}]}
+    assert admin.put("/api/floorplan", json=plan).status_code == 200
+    error, text = use(mcp, token, "get_floor_plan")
+    assert not error
+    data = json.loads(text)
+    office, kitchen, balcony = data["rooms"]
+    assert data["area_m2"] == 18 and data["volume_m3"] == 45
+    assert office["walls_m"] == [3, 4, 3, 4] and office["doors"] == [{"wall": 2, "width_m": 0.9, "from_wall_start_m": 0.5}]
+    assert office["neighbours"] == [{"room": "Kitchen", "shared_wall_m": 3, "door": True}]
+    # The balcony touches the other wall of the kitchen: a neighbour, but the door on the office side does not join them
+    assert kitchen["neighbours"] == [{"room": "Office", "shared_wall_m": 3, "door": True},
+                                     {"room": "Balcony", "shared_wall_m": 1, "door": False}]
+    assert balcony["outside"] and balcony["volume_m3"] is None and balcony["plants"] == ["Rose"]
+
+    # Measured on a phone: out of the office's right wall (the door's) is east, so up on the drawing is north
+    plan["north"] = 0
+    assert admin.put("/api/floorplan", json=plan).status_code == 200
+    office = json.loads(use(mcp, token, "get_floor_plan")[1])["rooms"][0]
+    assert office["walls_facing"] == ["N", "E", "S", "W"] and office["doors"][0]["faces"] == "E"
+    plan["north"] = 90   # up is east: the right wall now looks south
+    admin.put("/api/floorplan", json=plan)
+    assert json.loads(use(mcp, token, "get_floor_plan")[1])["rooms"][0]["doors"][0]["bearing"] == 180
 
 
 def test_history(mcp, token):

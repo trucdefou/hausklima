@@ -503,17 +503,16 @@
       <!-- METER READINGS -->
       <section id="tab-readings" hidden>
         <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-4" id="md-cards"></div>
-        <div class="row g-4 mb-4">
-          <div class="col-lg-4">
-            <div class="card h-100">
+        <div class="mb-4" id="md-panel" hidden>
+            <div class="card">
               <div class="card-header"><i class="cil-speedometer me-2"></i><strong id="md-title" data-i18n="meter.new"></strong></div>
               <div class="card-body">
-                <form id="md-form" class="d-flex flex-column gap-3">
-                  <div><label class="form-label" for="md-name" data-i18n="meter.name"></label><input class="form-control" id="md-name" maxlength="40" required data-i18n-ph="meter.name_ph"></div>
-                  <div><label class="form-label" for="md-sensor" data-i18n="room"></label><select class="form-select" id="md-sensor"></select></div>
-                  <div><label class="form-label" for="md-unit" data-i18n="meter.unit"></label><input class="form-control" id="md-unit" maxlength="15" data-i18n-ph="meter.unit_ph"></div>
+                <form id="md-form" class="row g-3">
+                  <div class="col-md-4"><label class="form-label" for="md-name" data-i18n="meter.name"></label><input class="form-control" id="md-name" maxlength="40" required data-i18n-ph="meter.name_ph"></div>
+                  <div class="col-md-4"><label class="form-label" for="md-sensor" data-i18n="room"></label><select class="form-select" id="md-sensor"></select></div>
+                  <div class="col-md-4"><label class="form-label" for="md-unit" data-i18n="meter.unit"></label><input class="form-control" id="md-unit" maxlength="15" data-i18n-ph="meter.unit_ph"></div>
                   <input type="hidden" id="md-editing">
-                  <div class="d-flex gap-2">
+                  <div class="col-12 d-flex gap-2">
                     <button class="btn btn-primary" type="submit" id="md-save" data-i18n="create"></button>
                     <button class="btn btn-outline-secondary" type="button" id="md-cancel" data-i18n="cancel" hidden></button>
                   </div>
@@ -521,16 +520,14 @@
                 <p class="small text-body-secondary mt-3 mb-0" data-i18n="meter.help"></p>
               </div>
             </div>
+        </div>
+        <div class="card mb-4">
+          <div class="card-header d-flex align-items-center flex-wrap gap-2">
+            <strong data-i18n="meter.history"></strong>
+            <select class="form-select form-select-sm ms-auto" style="max-width:240px" id="md-filter" data-i18n-aria="meter.meter"></select>
+            <button class="btn btn-sm btn-primary text-nowrap" type="button" id="md-new" aria-expanded="false" aria-controls="md-panel"><i class="cil-plus me-1"></i><span data-i18n="meter.new"></span></button>
           </div>
-          <div class="col-lg-8">
-            <div class="card h-100">
-              <div class="card-header d-flex align-items-center flex-wrap gap-2">
-                <strong data-i18n="meter.history"></strong>
-                <select class="form-select form-select-sm ms-auto" style="max-width:240px" id="md-filter" data-i18n-aria="meter.meter"></select>
-              </div>
-              <div class="table-responsive"><table class="table table-hover align-middle mb-0 tabular" id="md-table"></table></div>
-            </div>
-          </div>
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0 tabular" id="md-table"></table></div>
         </div>
       </section>
 
@@ -544,8 +541,14 @@
               <button type="button" class="btn btn-outline-secondary active" data-fp-metric="temperature" aria-pressed="true" data-i18n="chart.temperature"></button>
               <button type="button" class="btn btn-outline-secondary" data-fp-metric="humidity" aria-pressed="false" data-i18n="chart.humidity"></button>
             </div>
+            <div class="d-flex align-items-center gap-2 ms-auto" id="fp-light" hidden>
+              <select class="form-select form-select-sm" id="fp-light-species" style="max-width:14rem" data-i18n-aria="plan.light_species" hidden></select>
+              <select class="form-select form-select-sm" id="fp-light-season" style="max-width:9rem" data-i18n-aria="plan.season" hidden></select>
+              <button type="button" class="btn btn-sm btn-outline-success text-nowrap" id="fp-light-toggle" aria-pressed="false"><i class="cil-sun me-1"></i><span data-i18n="plan.light"></span></button>
+            </div>
             <span class="small text-body-secondary" id="fp-status" aria-live="polite"></span>
             <button type="button" class="btn btn-sm btn-outline-primary" id="fp-place" aria-pressed="false" hidden><i class="cil-location-pin"></i> <span></span></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="fp-orient" aria-pressed="false" hidden><i class="cil-compass"></i> <span></span></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="fp-edit" aria-pressed="false" hidden><i class="cil-pencil"></i> <span></span></button>
           </div>
           <div class="d-flex flex-column flex-lg-row">
@@ -553,19 +556,37 @@
               <svg id="fp-svg" class="fp-svg" role="img" data-i18n-aria="nav.plan"></svg>
               <form class="fp-wall-edit" id="fp-wall-edit" novalidate hidden>
                 <label class="small fw-semibold mb-1" for="fp-wall-len" id="fp-wall-name"></label>
-                <div class="input-group input-group-sm">
+                <div class="input-group input-group-sm" id="fp-wall-len-row">
                   <input class="form-control" id="fp-wall-len" inputmode="decimal" autocomplete="off">
                   <span class="input-group-text">m</span>
                   <button type="button" class="btn btn-outline-secondary" id="fp-wall-lock"></button>
                   <button type="submit" class="btn btn-primary" data-i18n-title="plan.apply" data-i18n-aria="plan.apply"><i class="cil-check-alt"></i></button>
                 </div>
+                <div id="fp-wall-bearing-row">
+                  <div class="small mb-1" data-i18n="plan.bearing"></div>
+                  <div class="input-group input-group-sm">
+                    <input class="form-control" id="fp-wall-bearing" inputmode="numeric" autocomplete="off" data-i18n-ph="plan.bearing_ph" data-i18n-aria="plan.bearing">
+                    <span class="input-group-text">°</span>
+                    <button type="button" class="btn btn-outline-secondary" id="fp-wall-compass" data-i18n-title="plan.compass" data-i18n-aria="plan.compass" hidden><i class="cil-compass"></i></button>
+                    <button type="submit" class="btn btn-primary" data-i18n-title="plan.apply" data-i18n-aria="plan.apply"><i class="cil-check-alt"></i></button>
+                  </div>
+                </div>
               </form>
+              <div class="fp-north" id="fp-north" hidden aria-hidden="true">
+                <svg viewBox="-20 -20 40 40" width="44" height="44"><g id="fp-north-needle">
+                  <path d="M0 -10 L3.5 1 L0 -.5 L-3.5 1 Z" class="fp-north-n"/><path d="M0 10 L3.5 1 L0 -.5 L-3.5 1 Z" class="fp-north-s"/></g>
+                  <text id="fp-north-label" x="0" y="0" dy=".35em"></text></svg>
+              </div>
               <div class="fp-zoom btn-group-vertical btn-group-sm" id="fp-zoom" role="group" hidden>
                 <button type="button" class="btn btn-light" data-fp-zoom="in" data-i18n-title="chart.zoom_in" data-i18n-aria="chart.zoom_in"><i class="cil-zoom-in"></i></button>
                 <button type="button" class="btn btn-light" data-fp-zoom="out" data-i18n-title="chart.zoom_out" data-i18n-aria="chart.zoom_out"><i class="cil-zoom-out"></i></button>
                 <button type="button" class="btn btn-light" data-fp-zoom="fit" data-i18n-title="plan.fit" data-i18n-aria="plan.fit"><i class="cil-center-focus"></i></button>
               </div>
               <p class="fp-empty text-body-secondary small" id="fp-empty" hidden data-i18n="plan.empty"></p>
+              <div class="fp-light-legend small text-body-secondary px-2 pb-1" id="fp-light-legend" hidden>
+                <div class="d-flex align-items-center gap-2"><span data-i18n="plan.light_worse"></span><span class="fp-light-bar" aria-hidden="true"></span><span data-i18n="plan.light_better"></span><span class="ms-1">★ <span data-i18n="plan.light_best"></span></span></div>
+                <div class="mt-1" id="fp-light-note"></div>
+              </div>
             </div>
             <div class="fp-side p-3" id="fp-side" hidden></div>
           </div>
@@ -1375,6 +1396,7 @@
 <script src="/static/js/power.js"></script>
 <script src="/static/js/encyclopedia.js"></script>
 <script src="/static/js/floorplan.js"></script>
+<script src="/static/js/floorplan-light.js"></script>
 <script src="/static/js/sensors.js"></script>
 <script src="/static/js/home.js"></script>
 <script src="/static/js/references.js"></script>

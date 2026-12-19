@@ -380,6 +380,21 @@ html[data-app-theme]:not([data-app-theme=original]) .sidebar-dark {
 .fp-item.selected .fp-mark { stroke: var(--cui-primary); }
 .editing [data-auto-kind] { cursor: grab; }
 .fp-zoom { position: absolute; top: 1rem; right: 1rem; box-shadow: var(--cui-box-shadow-sm); }
+/* Where north is: a needle in the top left corner of the drawing, turned as the plan is */
+/* Map of the best places for a plant: cells from red to green over the floor, under walls and plants */
+/* Its controls are a d-flex, whose !important display would win over [hidden] */
+#fp-light[hidden] { display: none !important; }
+.fp-light-cells { opacity: .55; }
+.fp-light-best text { text-anchor: middle; fill: #1f7a3a; stroke: var(--cui-body-bg); stroke-width: .2em; paint-order: stroke; font-weight: 700; }
+.fp-light-best .fp-light-lux { fill: var(--cui-body-color); font-weight: 600; }
+.fp-svg:not(.editing) .fp-mark-plant { cursor: pointer; }
+.fp-light-here { fill: none; stroke: var(--cui-primary); stroke-dasharray: .4em .25em; }
+.fp-light-bar { width: 8rem; height: .6rem; border-radius: .3rem; background: linear-gradient(90deg, rgb(217,83,79), rgb(240,173,78), rgb(92,184,92)); }
+.fp-north { position: absolute; top: 1rem; left: 1rem; pointer-events: none; }
+.fp-north svg { display: block; background: var(--cui-body-bg); border: 1px solid var(--cui-border-color); border-radius: 50%; }
+.fp-north-n { fill: var(--cui-danger); }
+.fp-north-s { fill: var(--cui-secondary-color); opacity: .5; }
+.fp-north text { font-size: 8px; font-weight: 700; text-anchor: middle; fill: var(--cui-body-color); }
 .fp-zoom .btn { border-color: var(--cui-border-color); }
 .fp-side { flex: 0 0 22rem; border-left: 1px solid var(--cui-border-color); }
 @media (max-width: 991.98px) { .fp-side { flex-basis: auto; border-left: 0; border-top: 1px solid var(--cui-border-color); } }

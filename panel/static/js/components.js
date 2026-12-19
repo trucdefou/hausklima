@@ -67,6 +67,26 @@ function editForm(prefix, { url, texts, messages = texts, read, fill, after }) {
   return form;
 }
 
+// A form of editForm kept folded away (#<prefix>-panel) until its "New" button (#<prefix>-new) or an edit opens it;
+// saving or cancelling folds it again
+function foldedForm(prefix, form) {
+  const panel = $(`#${prefix}-panel`), button = $(`#${prefix}-new`);
+  const show = open => {
+    const shown = !panel.hidden && panel.dataset.closing !== '1';
+    button.setAttribute('aria-expanded', open);
+    if (open !== shown) roller(panel, open);
+    if (open) {
+      panel.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      $(`#${prefix}-name`).focus({ preventScroll: true });
+    }
+  };
+  const open = form.open;
+  form.open = item => { open(item); if (item) show(true); };
+  form.clear = () => { open(); show(false); };
+  button.addEventListener('click', () => { form.clear(); $(`#${prefix}-cancel`).hidden = false; show(true); });
+  $(`#${prefix}-cancel`).addEventListener('click', () => show(false));
+}
+
 // Form of a dialog (#<prefix>-form): asks, sends and closes. An error is shown inside the dialog, which stays open
 function dialogForm(prefix, dialog, { read, question, detail, send, message, after }) {
   $(`#${prefix}-form`).addEventListener('submit', async e => {
