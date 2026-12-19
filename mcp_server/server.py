@@ -218,6 +218,25 @@ def get_house_metrics() -> dict:
 
 
 @tool
+def get_floor_plan() -> dict:
+    """Floor plan of the house, drawn to scale by its users: each room with its area (m²), volume (m³), ceiling height,
+    wall lengths, windows, doors and radiators (on which wall and how wide), the climate sensor, plants and plugs in it,
+    and its neighbours (length of the shared wall, and whether a door joins them). Rooms marked 'outside' are a balcony,
+    terrace or garden: they count neither in the area nor in the volume of the house."""
+    plan = call("/api/floorplan/summary")
+    state = call("/api/state")
+    sensors, plants = room_names(state), {p["id"]: p["name"] for p in state["plants"] if p.get("id")}
+    plugs = {g["id"]: g["name"] for g in state["plugs"]}
+    for room in plan["rooms"]:
+        room["sensor"] = sensors.get(room["sensor"], room["sensor"]) if room["sensor"] else None
+        room["sensors"] = [sensors.get(x, x) for x in room["sensors"]]
+        room["plants"] = [plants.get(x, x) for x in room["plants"]]
+        room["plugs"] = [plugs.get(x, x) for x in room["plugs"]]
+        del room["id"]
+    return plan
+
+
+@tool
 def describe_schema() -> dict:
     """SQL definition of the tables that run_sql can query, with comments about units and meaning."""
     names = room_names(call("/api/state"))
